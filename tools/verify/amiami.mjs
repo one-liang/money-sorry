@@ -10,7 +10,7 @@
  *            JSON → 資料），全部吃 jina 回傳的文字。
  *   備援流程 searchByJan / loadProduct，以頁面內的假 fetch 模擬各站成敗，
  *            驗證換站順序、代理錯誤不換站、聚合錯誤逐站列出、com 走 POST 帶金鑰、
- *            挑戰頁重抓繞過快取。
+ *            挑戰頁重抓繞過快取；以及 jina key 的附帶範圍與各種 key 錯誤。
  *
  * 真實請求會被 Cloudflare 限流、會受代理服務的可用性影響，拿它當回歸測試等於
  * 把外部服務的狀態綁進自己的測試結果裡。
@@ -272,8 +272,10 @@ console.log('\n多站備援流程（假 fetch）');
 {
   // 路由表：以目標網址為鍵，值為依序回應的陣列（最後一個重複使用）。
   // jp 是 GET r.jina.ai/<網址>；com 是 POST r.jina.ai、目標網址在 body 的 url。
-  // 沒登記的網址一律回 jina 的 422——測試若意外打到它就會在斷言裡現形
-  const flow = (routes, call) => page.evaluate(async ([routes, call]) => {
+  // 沒登記的網址一律回 jina 的 422——測試若意外打到它就會在斷言裡現形。
+  // 與真的 jina 一樣，帶 customHeader 卻沒帶 key 就回 401（2026-12-26 實測）
+  const KEY = 'jina_testkey';
+  const flow = (routes, call, key = KEY) => page.evaluate(async ([routes, call, key, needKey]) => {
     const A = window.MS.amiami;
     const calls = [];
     const reqs = [];
@@ -289,14 +291,16 @@ console.log('\n多站備援流程（假 fetch）');
         target, method: post ? 'POST' : 'GET', endpoint: post ? String(url) : '',
         key: (body && body.customHeader && body.customHeader['X-User-Key']) || '',
         noCache: headers['x-no-cache'] === 'true',
+        auth: headers.Authorization || '',
       });
+      if (post && !headers.Authorization) return new Response(needKey, { status: 401 });
       const list = routes[target];
       if (!list) return new Response('{"code":422}', { status: 422 });
       const i = Math.min(counts[target] = (counts[target] || 0) + 1, list.length) - 1;
       return new Response(list[i].body, { status: list[i].status || 200 });
     };
     const sites = [];
-    const opts = { challengeWaits: [10], onSite: (s, st) => sites.push(s + ':' + st) };
+    const opts = { challengeWaits: [10], key, onSite: (s, st) => sites.push(s + ':' + st) };
     try {
       const r = call[0] === 'search' ? await A.searchByJan(call[1], opts) : await A.loadProduct(call[1], opts);
       return { ok: r, calls, reqs, sites };
@@ -305,7 +309,7 @@ console.log('\n多站備援流程（假 fetch）');
     } finally {
       window.fetch = realFetch;
     }
-  }, [routes, call]);
+  }, [routes, call, key, fixture('jina-need-key.json')]);
 
   const JAN = '4570000000001';
   const API = 'https://api.amiami.com/api/v1.0/';
@@ -449,6 +453,59 @@ console.log('\n多站備援流程（假 fetch）');
   }, ['detail', 'FIGURE-206235']);
   check('商品頁：三站都沒有時拋聚合錯誤、逐站列出',
         r.err && r.err.site === 'all' && r.err.stage === 'detail' && r.err.attempts.length === 3, JSON.stringify(r.err));
+
+  // ---- jina key ----
+  const status = (code, f) => [{ status: code, body: fixture(f) }];
+
+  r = await flow({ [S('jp')]: page200('challenge.md'), [S('eng')]: [{ body: fixture('api-challenge.md') }, { body: fixture('api-search-one.md') }] }, ['search', JAN]);
+  eq('key 以 Authorization 送出，只附在 amiami.com 的請求（含重抓）', r.reqs.map(q => q.auth),
+     ['', '', 'Bearer ' + KEY, 'Bearer ' + KEY]);
+  check('key 不出現在任何網址裡', !r.calls.some(u => u.includes(KEY)), r.calls.join(' '));
+
+  r = await flow({ [S('jp')]: page200('search-one.md') }, ['search', JAN], '');
+  check('沒有 key、jp 成功：照常匯入', r.ok && r.ok.site === 'jp', JSON.stringify(r.err || ''));
+
+  r = await flow({ [S('jp')]: page200('challenge.md') }, ['search', JAN], '');
+  eq('沒有 key、jp 失敗：回報需要 key', r.err && [r.err.site, r.err.kind, r.err.stage], ['key', 'needKey', 'search']);
+  eq('需要 key 時不再試中文站（同一組 key）', r.calls, [S('jp'), S('jp'), S('eng')]);
+  check('訊息先說 jp 的結果，再說需要 key',
+        r.err && /^amiami\.jp：Cloudflare 驗證未通過；.*需要 jina key/.test(r.err.message), r.err && r.err.message);
+
+  r = await flow({ [S('jp')]: page200('search-none.md') }, ['search', JAN], '');
+  check('沒有 key、jp 明確查無：是缺 key 的錯誤，MUST NOT 回傳查無（amiami.com 還沒查）',
+        !r.ok && r.err.kind === 'needKey' && r.err.message.startsWith('amiami.jp：查無商品；'), JSON.stringify(r.err || r.ok));
+
+  r = await flow({ [S('jp')]: page200('search-none.md'), [S('eng')]: status(401, 'jina-bad-key.json') }, ['search', JAN]);
+  eq('key 無效：與缺 key 分開，不換站', r.err && [r.err.kind, r.calls.length], ['badKey', 2]);
+
+  r = await flow({ [D('jp')]: page200('jp-detail-error.md'), [D('eng')]: status(402, 'jina-no-balance.json') }, ['detail', 'FIGURE-206235']);
+  eq('商品頁遇額度用完：回報額度、不換站', r.err && [r.err.site, r.err.kind, r.err.stage, r.calls.length], ['key', 'noBalance', 'detail', 2]);
+  check('額度用完的訊息說得出要做什麼', r.err && r.err.message.includes('額度用完') && r.err.message.includes('加值'), r.err && r.err.message);
+
+  // jp 的 401 不是 key 的問題：jp 的請求本來就沒帶 key
+  r = await flow({ [S('jp')]: status(401, 'jina-need-key.json'), [S('eng')]: page200('api-search-one.md') }, ['search', JAN]);
+  check('jp 的 401 視為該站失敗，照樣換站', r.ok && r.ok.site === 'eng', JSON.stringify(r.err || r.ok.site));
+
+  eq('keyErrorKind：代碼認不出來時依狀態碼與有沒有帶 key 推斷', [
+    await run('keyErrorKind', 401, 'not json', 'k'), await run('keyErrorKind', 401, 'not json', ''),
+    await run('keyErrorKind', 402, '', 'k'), await run('keyErrorKind', 402, '{"status":40202}', 'k'),
+  ], ['badKey', 'needKey', 'noBalance', 'keyTier']);
+
+  // 餘額
+  const balance = (code, body) => page.evaluate(async ([code, body]) => {
+    const realFetch = window.fetch;
+    let req;
+    window.fetch = async (url, init) => { req = { url: String(url), auth: init.headers.Authorization }; return new Response(body, { status: code }); };
+    try { return { left: await window.MS.amiami.jinaBalance('k1'), req }; }
+    catch (e) { return { kind: e.kind, req }; }
+    finally { window.fetch = realFetch; }
+  }, [code, body]);
+  const b = await balance(200, '{"code":200,"data":{"balanceLeft":9996551}}');
+  eq('餘額：讀得到數字，key 只在標頭', [b.left, b.req], [9996551, { url: 'https://r.jina.ai/', auth: 'Bearer k1' }]);
+  eq('餘額：回應沒有這個欄位時是 null（不知道），MUST NOT 當成 0', (await balance(200, '{"code":200,"data":{}}')).left, null);
+  eq('餘額：格式變了也是 null', (await balance(200, '<html>')).left, null);
+  eq('餘額：透支時當成 0', (await balance(200, '{"data":{"balanceLeft":-120}}')).left, 0);
+  eq('餘額：key 無效', (await balance(401, fixture('jina-bad-key.json'))).kind, 'badKey');
 }
 
 console.log('\n原始碼守則');
@@ -457,6 +514,8 @@ console.log('\n原始碼守則');
   // 用 Date.now() 會讓同一個商品匯入兩次永遠不被標示為「重複」
   const src = fs.readFileSync(path.join(ROOT, 'lib/amiami.js'), 'utf8');
   check('File 以 lastModified: 0 建立', /lastModified:\s*0/.test(src));
+  check('原始碼裡沒有寫死的 jina key',
+        !['lib/amiami.js', 'studio.html', 'README.md', 'CLAUDE.md'].some(f => /jina_[A-Za-z0-9_-]{16,}/.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))));
   check('未對 amiami 直接發請求',
         !/fetch\(\s*['"`]https:\/\/(www\.|api\.|img\.)?amiami/.test(src));
   // API 網址只能當 jina 的 body 送出：直接 fetch 它會被 CORS 擋（實測，api.amiami.com 不發 ACAO）
