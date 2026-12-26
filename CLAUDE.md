@@ -21,8 +21,9 @@ node tools/verify/studio.mjs           # 整合頁；含三個逐位元不變量
 node tools/verify/censor.mjs           # 遮罩頁
 node tools/verify/preview-adjust.mjs   # index.html 的手動構圖調整；基準取自 git tag v1.2.0
 node tools/verify/amiami.mjs           # JAN 匯入的解析純函式與備援流程，離線、只用 fixtures/
-node tools/verify/studio-import.mjs    # JAN 匯入的畫面，攔截 jina/weserv，不需 test/
+node tools/verify/studio-import.mjs    # JAN 匯入的畫面，攔截 jina/中繼/weserv，不需 test/
 node tools/verify/spec-ja.mjs          # 備援站英文規格的日文對照表，node:vm、不需瀏覽器
+node tools/verify/relay.mjs            # 查詢中繼：key 不外洩、不能被拿去做別的事；離線、不需瀏覽器
 node tools/verify/fit.mjs              # studio 的「完整顯示」與構圖縮小，現畫測試圖、不需 test/
 ```
 
@@ -69,19 +70,21 @@ node tools/verify/fit.mjs              # studio 的「完整顯示」與構圖�
 
 ### JAN 匯入（`lib/amiami.js`）
 
-經兩個外部代理：`r.jina.ai`（穿過 amiami 的 Cloudflare）與 `images.weserv.nl`（補 CORS，避免 canvas 被汙染）。要點：
+經兩個外部代理：`r.jina.ai`（穿過 amiami 的 Cloudflare）與 `images.weserv.nl`（補 CORS，避免 canvas 被汙染），以及自己的查詢中繼 `relay/`（Cloudflare Worker，只給 amiami.com 用）。要點：
 
 - jina **一律用預設的 markdown 格式**，不可送 `x-return-format: html`——實測 html 格式對未抓過的網址只拿得到驗證頁，markdown 第一次就成功（依據見 `amiami-markdown-fetch` 的 design.md）。
 - 解析函式（`classify` / `parseSearch` / `parseProduct` / `parseSpec` …）是 **markdown 字串 → 資料的純函式**，靠顯示文字當錨點（`の検索結果(N 件)`、`製品仕様`…），才能用 `tools/verify/fixtures/` 的自撰樣本離線驗證。錨點缺席時**拋錯，不可回傳零筆**（會變成假的「查無商品」）。新增解析規則時要加對應的 fixture 與檢查。
 - 三站備援 jp → amiami.com/eng → /cn，站別集中定義在 `SITES`（`via: 'page' | 'api'`）。搜尋在任一站成功後，商品頁**永遠先回 jp**（gcode 三站共用，只有 jp 規格是日文原文）；圖片、名稱、規格取自同一來源；備援站規格經對照表轉日文（見下一條）、UI 要標示來源；商品名日文優先（API 的 `sname_simple_j`）。
-- **amiami.com 不抓頁面，打 `api.amiami.com` 的 JSON**：以 `POST r.jina.ai`、body `{ url, customHeader: { 'X-User-Key': COM_KEY } }` 送出。**`customHeader` 需要 jina 的 API key**（2026-12-26 起匿名一律 401／40103，10-13 還不用；依據見 `jina-user-key` 的 design.md）。經 jina 渲染 SPA 只會拿到「System Error Occured」，不要退回那條路（依據見 `amiami-com-api` 的 design.md）。API 回 `Invalid access`（10210）＝金鑰被換，去 amiami.com 前端 JS 找新的 `X-User-Key`。
-- **jina key 由使用者自己填**，存 `localStorage` 的 `ms.jinaKey`，以 `opts.key` 傳進 `lib/amiami.js`（lib 不碰儲存）。不可寫死在原始碼（靜態頁等於公開），也不可做成自動申請或輪替（違反 jina 條款）。只附在 `via: 'api'` 的請求上，只放 `Authorization` 標頭、不進網址。key 的問題（`site: 'key'`，kind 為 `needKey`／`badKey`／`noBalance`／`keyTier`）直接停止、不換站，也不可說成查無。餘額用 `GET r.jina.ai/` 查（不耗額度），讀不到是 `null` 不是 0；頁面載入時不可查。
+- **amiami.com 不抓頁面，打 `api.amiami.com` 的 JSON**：由中繼以 `POST r.jina.ai`、body `{ url, customHeader: { 'X-User-Key': … } }` 送出，因為 **`customHeader` 需要 jina 的 API key**（2026-12-26 起匿名一律 401／40103；依據見 `jina-user-key` 的 design.md）。中繼不可改成直接打 `api.amiami.com`：實測從 Worker 送出會收到真人驗證頁，也不可用偽裝去繞。經 jina 渲染 SPA 只會拿到「System Error Occured」，不要退回那條路（依據見 `amiami-com-api` 的 design.md）。API 回 `Invalid access`（10210）＝金鑰被換，去 amiami.com 前端 JS 找新的 `X-User-Key`，換 `relay/index.mjs` 的 `API_KEY`。
+- **jina key 只存在 Cloudflare 的 Secret `JINA_KEY`**，由人在後台貼上；不可進 repo（公開）、不可進網頁、不可做成自動申請或輪替（違反 jina 條款）。**使用者不可接觸到 key**：畫面不出現與 key 有關的操作，只有管理者能處理的錯誤一律寫「請通知網站管理者」。依據見 `jina-relay` 的 design.md。
+- **中繼網址是公開的**，所以只收 JAN／gcode（網址由它自己組，不可改成收任意網址）、限 `Origin`、每 IP 每分鐘與全站每日上限。失敗只回 `{ kind }`，不轉交 jina 的錯誤內文；新增 kind 時 `lib/amiami.js` 的 `RELAY_MESSAGE` 要一起加（`amiami.mjs` 會比對）。成功時原樣轉交內容，判讀都留在 lib。
+- 中繼的錯誤（`site: 'relay'`）直接停止、不換站，也不可說成查無。amiami.jp 不經中繼、不耗額度。部署：在 `relay/` 執行 `npx wrangler deploy`，不會動到 Secret；它與 GitHub Pages 分開部署，改了中繼的介面要兩邊一起發佈。
 - **備援站的英文規格經 `lib/spec-ja.js` 查表轉成 amiami.jp 寫法，不是機器翻譯**：逐行比對句型，**對不上就整行保留英文**（不拼湊半句），畫面以底色標出、英文原文可展開、「複製全部」只有日文。對照表只收實際與 amiami.jp 同商品對照過的寫法，用字不一取多數（依據與實測見 `spec-ja-phrasebook` 的 design.md）。新增條目要在 `tools/verify/spec-ja.mjs` 加一列。不可改接外部翻譯服務（隱私界線、金鑰藏不住、錯的日文比英文糟）。amiami.jp 來源一律原樣，不經對照表。
-- jina 快取一小時、連挑戰頁也快取：挑戰頁的同站重抓**必須帶 `x-no-cache`**。
+- jina 快取一小時、連挑戰頁也快取：挑戰頁的同站重抓**必須帶 `x-no-cache`**（經中繼時是 `fresh=1`）。
 - Cloudflare 驗證頁要辨識；同站短重抓一次後換站。**代理本身**限流／5xx／連不上時直接停止、不換站；限流與錯誤不重試，圖片下載完全不重試。
-- 失敗一律拋出帶 `stage` 與 `site`（`jp`/`eng`/`cn`/`proxy`/`key`/`all`）的錯誤讓 UI 明確呈現，全站失敗帶逐站 `attempts`，不可靜默回傳空結果。
+- 失敗一律拋出帶 `stage` 與 `site`（`jp`/`eng`/`cn`/`proxy`/`relay`/`all`）的錯誤讓 UI 明確呈現，全站失敗帶逐站 `attempts`，不可靜默回傳空結果。
 - 同商品多筆上架時依**狀態**（販売停止中／中古）篩選，不可依 `gcode` 的 `-R` 尾碼判斷。
-- 除了 JAN、amiami 公開網址，以及只送給 `r.jina.ai` 的 jina key，任何使用者資料都不得離開瀏覽器。
+- 除了 JAN、gcode 與 amiami 公開網址，任何使用者資料都不得離開瀏覽器。
 
 ## 開發流程
 
