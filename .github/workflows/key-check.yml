@@ -1,0 +1,29 @@
+# 每天問一次查詢中繼：jina key 還夠不夠用。快用完、用完或失效時這次執行會失敗，GitHub 會寄信通知。
+# 這裡沒有 key，中繼也只回一個等級（見 relay/index.mjs 的 /status）。
+#
+# 公開 repo 連續 60 天沒有活動時，GitHub 會停用排程；那之後就不會再收到通知，但匯入不受影響。
+name: 檢查 jina key 額度
+
+on:
+  schedule:
+    - cron: '17 1 * * *'   # 台灣時間每天 09:17
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 詢問中繼
+        run: |
+          level=$(curl -sS --retry 3 --max-time 30 https://amiami-relay.oneliang.workers.dev/status | jq -r '.level // "none"')
+          case "$level" in
+            ok)        echo "額度充足" ;;
+            unknown)   echo "::warning::暫時問不到額度，明天會再檢查" ;;
+            low)       echo "::error::額度快用完了，請準備一組新的 jina key"; exit 1 ;;
+            noBalance) echo "::error::額度用完了，請換一組 jina key"; exit 1 ;;
+            needKey)   echo "::error::中繼還沒有放 jina key"; exit 1 ;;
+            *)         echo "::error::jina key 不能用（$level），請換一組"; exit 1 ;;
+          esac

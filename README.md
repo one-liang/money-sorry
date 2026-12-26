@@ -5,7 +5,7 @@
 `studio.html` 還可以直接貼 JANコード 從 amiami 把商品圖與說明抓進來。
 
 **你的照片全程留在這台電腦，三個工具都不會上傳任何檔案。**
-（JAN 匯入是往回抓，送出去的只有 JAN 代碼、公開網址與你自己填的 jina key——見「[從 JAN 匯入](#從-jan-匯入amiami)」。）
+（JAN 匯入是往回抓，送出去的只有 JAN 代碼與公開網址——見「[從 JAN 匯入](#從-jan-匯入amiami)」。）
 
 **線上直接用（GitHub Pages）：**
 
@@ -166,27 +166,51 @@ amiami.jp 查得到時一趟約 3～12 秒；它被 Cloudflare 擋下、要改�
 
 匯入到的商品名稱放在**輸出設定**那張卡，不是匯入卡——旁邊的「用這個命名」寫的就是正下方那個輸出命名欄位。
 
-#### jina key（查 amiami.com 要用）
+#### 查詢中繼（查 amiami.com 要用）
 
-amiami.jp 查不到時會改查 amiami.com，這一步需要一組 [jina](https://jina.ai/api-key/) 的 key——**免費、不用註冊**，每組附 1,000 萬 tokens。
+amiami.jp 查不到時會改查 amiami.com，這一步要用 [jina](https://jina.ai/api-key/) 的 key。**使用者不必知道這件事**：key 放在自己的中繼服務（Cloudflare Worker，原始碼在 `relay/`），網頁只告訴它要查哪個 JAN。
 
-1. 到 <https://jina.ai/api-key/> 按「Create API key」，複製那串 `jina_` 開頭的文字
-2. 在匯入欄位下方展開 **jina key**，貼上、按「儲存」。會先向 jina 確認能不能用，無效的不會存
+```
+網頁 ──JAN──→ 中繼（加上 key）──→ r.jina.ai ──→ api.amiami.com
+```
 
-填一次就好，之後那一行只顯示狀態：
+**以下只有網站管理者需要看。**
+
+**放 key／換 key**（key 用完或失效時，同樣的步驟再做一次，立即生效，不必重新部署）：
+
+1. 到 <https://jina.ai/api-key/> 取得一組 key
+2. 到 [Cloudflare 後台](https://dash.cloudflare.com/) → Workers & Pages → **amiami-relay** → Settings → Variables and Secrets
+3. 新增（或編輯）一筆：Type 選 **Secret**、名稱 `JINA_KEY`、值貼上 key，按 Deploy
+
+確認有沒有放好：開 <https://amiami-relay.oneliang.workers.dev/status>。
 
 | 顯示 | 意思 |
 |---|---|
-| `未設定` | 還沒填。amiami.jp 查得到的商品不受影響 |
-| `已設定，約可再匯入 2,499 件` | 正常 |
-| `額度快用完，約可再匯入 30 件` | 剩不到 50 件，可以先準備 |
-| `額度用完了，請加值或換一組` | 到 [jina 的 key 管理頁](https://jina.ai/api-dashboard/key-manager/)加值，或換一組 key |
-| `這組 key 無效，請重新填入` | 貼漏了，或那組 key 已被撤銷 |
+| `ok` | 正常 |
+| `low` | 剩不到 100 萬 tokens（約 250 件），可以先準備下一組 |
+| `noBalance` | 額度用完了 |
+| `badKey`／`keyTier` | key 無效，或方案不能用這個功能 |
+| `needKey` | 還沒放 key |
+| `unknown` | 暫時問不到，不代表用完 |
 
-- **件數是估的**：以每件 4,000 tokens 計。2026-12-26 實測一件（14 張圖庫）用掉 2,712 tokens，刻意抓寬一點。展開後看得到實際剩餘的 tokens
-- **key 只存在這個瀏覽器**（`localStorage`），只以標頭送給 `r.jina.ai`。換電腦、換瀏覽器或清除瀏覽資料後要重填；多人共用的電腦用完請按「移除這組 key」
-- **每個人填自己的**，不要把 key 寫進原始碼——這是純靜態頁，寫進去等於公開
-- 只有查 amiami.com 才會用到 key，amiami.jp 的請求不帶，不浪費額度
+- **不會自動申請新的 key**：jina 的條款不允許用程式自動取得，換 key 一定要由人來做。key 本身不會到期，只會用完額度；每組 1,000 萬 tokens，以每件 4,000 計約 2,500 件
+- **快用完會收到信**：GitHub Actions 每天早上問一次中繼（`.github/workflows/key-check.yml`），狀態不對時這次執行會失敗，GitHub 會寄信給管理者
+- **key 不可以寫進任何檔案**，包括 `relay/wrangler.jsonc`——這個 repo 是公開的
+
+**中繼的網址是公開的**，看得到網頁原始碼的人都能呼叫。拿不到 key，但可能藉它消耗額度，所以有四道限制：
+
+| 限制 | 擋什麼 |
+|---|---|
+| 只收 JAN 或商品編號，要抓的網址由中繼自己組 | 拿它去抓別的網站 |
+| 只收自家網頁（與本機開發）的 `Origin` | 別的網站直接套用；瀏覽器以外可以偽造，所以還需要下面兩道 |
+| 每個 IP 每分鐘 40 次 | 單一來源狂按 |
+| 全站每天 600 次（約 300 件），台灣早上 8 點重新計算 | 額度在一天內被用光 |
+
+每日上限在 `relay/wrangler.jsonc` 的 `DAILY_LIMIT`，改完在 `relay/` 執行 `npx wrangler deploy`。重新部署不會動到 key。
+
+中繼只用到 Cloudflare 免費方案的功能；免費方案每天 10 萬次請求，超過時是暫停服務，不會收費。
+
+**為什麼不讓中繼直接問 amiami.com，省掉 jina：** 試過了。2026-12-26 從 Cloudflare Worker 直接送出，3 次都收到 amiami 的真人驗證頁。
 
 **為什麼突然要 key：** jina 原本讓匿名使用者也能附自訂標頭，2026-10-13 實測還可以；2026-12-26 使用者回報匯入失敗，查明同樣的請求一律回 401「Authentication is required to use this feature (Custom headers)」，連抓 example.com 也一樣。不是額度用完，jina 也沒有公告。同一時間 amiami.jp 的 Cloudflare 也擋下 jina（有沒有 key 都一樣），兩件事加在一起，匯入才會全部失敗。
 
@@ -230,7 +254,7 @@ Base                                   →  専用台座
 
 **amiami.com 不抓頁面，直接要它的資料。** 這是 2026-10-13 查出來的：amiami.com 是單頁應用程式，畫面上的資料是它自己再向 `api.amiami.com` 要的，而且要帶一個 `X-User-Key` 標頭（值就寫在它的前端程式裡）。經代理渲染頁面時，這一步多半被擋，頁面只剩「System Error Occured」——實測 22 次只成功約 4 次，換 UA、加長等待、換引擎都沒用。原本以為代理不能轉送自訂標頭，所以備援只做了結構、實際上從來沒成功過；這正是「jp 查無、英文站中文站無法取得」那個錯誤的來源。
 
-後來在代理的原始碼裡找到 README 沒列的 `customHeader` 參數：以 POST 把 API 網址與標頭交給 `r.jina.ai`（當時不需要 key，現在要，見上面「jina key」），約 1 秒就拿到 JSON（商品名、主圖與圖庫、規格都在裡面），從 GitHub Pages 發出也沒有 CORS 問題。所以 amiami.com 這兩站現在是打 API、解析 JSON，不再解析頁面。英文站與中文站是同一個後端，中文站的價值在於網址不同、不吃同一份代理快取，等於一次自然的重抓。
+後來在代理的原始碼裡找到 README 沒列的 `customHeader` 參數：以 POST 把 API 網址與標頭交給 `r.jina.ai`，約 1 秒就拿到 JSON（商品名、主圖與圖庫、規格都在裡面）。這個參數當時不需要 key、現在要，所以改由上面的中繼送出。所以 amiami.com 這兩站現在是打 API、解析 JSON，不再解析頁面。英文站與中文站是同一個後端，中文站的價值在於網址不同、不吃同一份代理快取，等於一次自然的重抓。
 
 **代理會快取一小時，連驗證頁也一起快取。** 所以撞到驗證頁時的那一次重抓會帶 `x-no-cache`，否則重抓拿到的只是同一張驗證頁。
 
@@ -239,13 +263,13 @@ Base                                   →  専用台座
 ```
 搜尋失敗（所有站）：amiami.jp：Cloudflare 驗證未通過；amiami.com（英文站）：拒絕存取（API 金鑰可能已更換）；amiami.com（中文站）：…
 搜尋失敗：代理服務 r.jina.ai 限流中（429），請稍後再試
-搜尋失敗：amiami.jp：Cloudflare 驗證未通過；改查 amiami.com 需要 jina key（免費），請在下方填入
-搜尋失敗：amiami.jp：查無商品；這組 jina key 的額度用完了，請加值或換一組 key
+搜尋失敗：amiami.jp：查無商品；amiami.com 暫時無法查詢（額度用完），請通知網站管理者
+搜尋失敗：amiami.jp：Cloudflare 驗證未通過；查詢太頻繁，請等一分鐘再試
 ```
 
-key 的問題會直接停止，不再試中文站——兩站用的是同一組 key。這時也**不會說「查無」**：amiami.com 根本還沒查到。
+中繼的問題會直接停止，不再試中文站——兩站走的是同一個中繼。這時也**不會說「查無」**：amiami.com 根本還沒查到。
 
-「拒絕存取（API 金鑰可能已更換）」值得特別認得，它說的是 **amiami 的金鑰**，跟你填的 jina key 無關：amiami 哪天換掉前端那個金鑰，英文站、中文站就會一起出現這句。到時候到 amiami.com 的前端程式裡找 `X-User-Key` 的新值，換掉 `lib/amiami.js` 的 `COM_KEY` 即可。
+「拒絕存取（API 金鑰可能已更換）」值得特別認得，它說的是 **amiami 的金鑰**，跟 jina key 無關：amiami 哪天換掉前端那個金鑰，英文站、中文站就會一起出現這句。到時候到 amiami.com 的前端程式裡找 `X-User-Key` 的新值，換掉 `relay/index.mjs` 的 `API_KEY` 再部署中繼即可。
 
 **驗證頁一定要辨識**：它上面沒有搜尋結果，若當成一般頁面解析就會變成零筆，也就是一個假的「查無商品」。同理，頁面或 API 回應的格式認不出來時一律報錯，絕不回傳零筆。撞到驗證頁時同站短暫重抓一次（3 秒、繞過代理快取），仍不行就換站——代理已經不會在背景替我們通關，長時間乾等只會讓人更晚看到結果。
 
@@ -262,16 +286,17 @@ key 的問題會直接停止，不再試中文站——兩站用的是同一組 
 
 真的兩筆都還在的時候，候選清單會標出狀態讓你分辨。「中古」只有在來源標得出來時才會標：amiami.jp 經代理取得的搜尋結果**不含中古標示**（實測，圖示整個消失），工具也不會拿 `-R` 去猜；匯入後商品名本身會帶【中古】。amiami.com 的資料則直接帶有停售（`order_closed_flg`）與中古（`condition_flg`）旗標，照旗標標示。如果所有上架都已停售，則全部保留並標示狀態——不會為了乾淨而讓一件 amiami 上找得到的商品變成「查無」。
 
-**關於隱私。** 這個功能會向兩個外部服務發出請求：
+**關於隱私。** 這個功能會向兩個外部服務與自己的中繼發出請求：
 
 | 服務 | 用途 | 為什麼需要 |
 |---|---|---|
-| `r.jina.ai` | 取得 amiami.jp 頁面（markdown 格式）與 amiami.com 的商品資料（`api.amiami.com`，附上 amiami 前端自己用的 `X-User-Key` 標頭） | amiami 有 Cloudflare 挑戰，一般 HTTP 請求會被擋（實測 403 / 429）；`api.amiami.com` 不發 CORS 標頭，頁面無法直接取；allorigins、codetabs、corsproxy.io 也都過不去 |
+| `r.jina.ai` | 取得 amiami.jp 頁面（markdown 格式）；中繼也經它取得 amiami.com 的商品資料 | amiami 有 Cloudflare 挑戰，一般 HTTP 請求會被擋（實測 403 / 429）；allorigins、codetabs、corsproxy.io 也都過不去 |
+| 查詢中繼（`amiami-relay`，Cloudflare） | 取得 amiami.com 的商品資料（`api.amiami.com`） | 需要 jina key，而網頁藏不住 key。中繼不留查詢紀錄 |
 | `images.weserv.nl` | 取得圖片位元組 | `img.amiami.jp`／`img.amiami.com` 不發 CORS 標頭，直接取會讓 canvas 被汙染、輸出時 `toBlob` 拋 `SecurityError` |
 
-**送出去的只有 JAN 代碼、amiami 的公開網址，以及你填的 jina key（只給 `r.jina.ai`，也就是發 key 給你的那一家）。你自己的照片、遮罩、構圖與輸出結果一個位元組都不會離開瀏覽器**——開頭那句「照片全程留在這台電腦」對這個功能仍然成立。
+**送出去的只有 JAN 代碼、商品編號與 amiami 的公開網址。你自己的照片、遮罩、構圖與輸出結果一個位元組都不會離開瀏覽器**——開頭那句「照片全程留在這台電腦」對這個功能仍然成立。
 
-兩個都是免費公共服務，可能限流或消失。失敗時會明確顯示卡在哪一站、哪一步，清單不會被動到，其餘功能完全不受影響；不使用匯入的話全程不會對外發出任何請求——存過 key 也一樣，開啟頁面時不會去查餘額。
+前後兩個都是免費公共服務，可能限流或消失。失敗時會明確顯示卡在哪一站、哪一步，清單不會被動到，其餘功能完全不受影響；不使用匯入的話全程不會對外發出任何請求。
 
 ### 一鍵區
 
@@ -526,12 +551,14 @@ node tools/verify/fit.mjs              # 完整顯示（有框白底／無框透
   - jp 的 markdown：搜尋結果不得混入前後的推薦商品、多筆與查無的處理、格式認不出來時**拋錯而非回傳零筆**、名稱剝掉折扣與價格但不誤剝「Ver. 2」、圖庫的 `rthumb/` 縮圖換成 `review/` 大圖、主圖排第一並去重、站名後綴清除、行尾硬換行還原成逐行（少了這步，規格會黏成「`【サイズ】全高：約140mm【素材】プラスチック`」一長串）、只挑得出 `製品仕様` 而 `解説` 與 hashtag 不得混進來
   - amiami.com 的 API JSON：欄位對應到與 jp 相同的候選形狀、停售與中古依旗標、明確查無與格式不符分開、金鑰失效與其他 API 錯誤分開報、商品名日文優先、圖片只收主圖與圖庫並去重、規格只取 `spec`（製作人員那段不收）並經對照表轉成日文（對不上的行保留英文、一行都對不上時回原文）
   - 頁面分類：驗證頁（含 `api.amiami.com` 的）、jp 的「エラーが発生しました」頁
-- **備援流程**（頁面內的假 fetch）：jp 成功時不打 amiami.com、**jp 查無時由英文站 API 取得**（回報的那個情境）、amiami.com 的請求一律是帶金鑰的 POST、驗證頁重抓一次且繞過快取後換站、三站查無＝查無、三站失敗＝逐站列出、代理限流只發一次請求、商品頁永遠先試 jp
-- **jina key**：只附在 amiami.com 的請求且不進網址、缺 key／無效／額度用完各自分開且不換站、jp 查無但缺 key 時不得說成查無、餘額讀不到時是「不知道」而不是 0、原始碼裡沒有寫死的 key
+- **備援流程**（頁面內的假 fetch）：jp 成功時不打 amiami.com、**jp 查無時由英文站 API 取得**（回報的那個情境）、amiami.com 的請求一律走中繼、驗證頁重抓一次且繞過快取後換站、三站查無＝查無、三站失敗＝逐站列出、代理限流只發一次請求、商品頁永遠先試 jp
+- **中繼的錯誤**：只有管理者能處理的（額度用完、金鑰失效…）請使用者通知管理者、等一下就好的（太頻繁、當日上限）說明何時再試、都不換站、jp 查無但中繼不能用時不得說成查無；並比對兩邊原始碼，中繼會回的每一種錯誤都要有對應的說法
 
 樣本是 `tools/verify/fixtures/` 裡自撰的最小結構——測的是我們的規則，不是別人的內容，也不會把外部服務的當下狀態綁進測試結果。jp 的樣本依代理實際回傳的 markdown 結構撰寫；`api-*` 依 amiami.com API 經代理回傳的實測結構撰寫，檔頭各有註明。
 
-`studio-import.mjs` 以 Playwright 攔截 `r.jina.ai` 與 `images.weserv.nl`，驗畫面有沒有照規格把話說清楚：只在 amiami.com 上架的商品能匯入且標示來源、進度顯示站別與「改試…」、失敗逐站列出且不顯示成查無、備援站的規格已轉為日文且標示來源與保留英文的行數、保留英文的行有底色、英文原文可展開且預設收合、「複製全部」只有日文（不含標示與原文）、jp 來源不經對照表、商品名只有站名時不提供填入、全程沒有直接打 amiami 的請求。jina key 的部分：沒填過時自動打開填寫處、填好後再匯入就成功、件數提示與匯入後更新、快用完／用完／無效的顯示、無效的 key 不會存、移除後重新整理仍是未設定、載入頁面時不對外連線。假的 jina 與真的一樣，沒帶 key 就回 401。
+`studio-import.mjs` 以 Playwright 攔截 `r.jina.ai`、中繼與 `images.weserv.nl`，驗畫面有沒有照規格把話說清楚：只在 amiami.com 上架的商品能匯入且標示來源、進度顯示站別與「改試…」、失敗逐站列出且不顯示成查無、備援站的規格已轉為日文且標示來源與保留英文的行數、保留英文的行有底色、英文原文可展開且預設收合、「複製全部」只有日文（不含標示與原文）、jp 來源不經對照表、商品名只有站名時不提供填入、全程沒有直接打 amiami 的請求。使用者完全不接觸 key：匯入區塊沒有任何與 key 有關的字、不用填任何東西、送給中繼的只有 JAN 或商品編號、以前存在瀏覽器裡的 key 會清掉、載入頁面時不對外連線。
+
+`relay.mjs` 離線驗中繼本身，把 jina 換成假的：key 不會出現在任何回應裡（包括各種錯誤）、要抓的網址不能由外面指定、別的網站與不合規則的請求一律擋下且不送出、兩道次數限制與隔日重算、jina 的每一種錯誤對應到哪個代碼、額度狀態只回等級不回數字。
 
 `spec-ja.mjs` 逐列驗對照表：類型、スケール、サイズ（約／無約、方向字母、括號註記、W×D×H）、素材（分隔符照英文對應）、特典標題、內容物與數量，期望值取自實際對照的 amiami.jp 寫法；另一半是**對不上就整行保留英文**的守則——人名、未對照過的註記、只認得一半的行都不得被轉換。
 
@@ -546,6 +573,9 @@ money-sorry/
 ├── index.html                    # 套框：HTML + CSS + JS + 內嵌外框（約 70KB，雙擊即用）
 ├── censor.html                   # 遮罩：HTML + CSS + JS（需要 server）
 ├── serve.cmd                     # 起本機 server（npx serve）
+├── relay/                        # 查 amiami.com 的中繼（Cloudflare Worker），jina key 只在它的 Secret 裡
+│   ├── index.mjs
+│   └── wrangler.jsonc            # 名稱、次數上限等設定
 ├── lib/
 │   ├── zip.js                    # store-only ZIP 與下載；studio 與 censor 共用
 │   ├── amiami.js                 # JAN 匯入：三站備援、搜尋、解析、取圖（解析為純函式，可離線驗證）
@@ -567,6 +597,7 @@ money-sorry/
 │   ├── amiami.mjs                # JAN 匯入解析規則與備援流程的驗證（不碰網路）
 │   ├── studio-import.mjs         # JAN 匯入畫面的驗證（攔截網路）
 │   ├── spec-ja.mjs               # 規格對照表的驗證
+│   ├── relay.mjs                 # 查詢中繼的驗證（離線）
 │   └── fixtures/                 # 自撰的最小 markdown 結構樣本
 └── openspec/                     # 規格與設計決策
     ├── specs/                    # 目前的主規格

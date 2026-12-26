@@ -280,7 +280,7 @@
   /* ---- 從 JAN 匯入 ---- */
   /* 卡片邊界已經在做分區，不再需要自己的 border-top ——留著會變成雙重分隔 */
   .improw { display: flex; gap: 8px; }
-  #jan, #jkey-in {
+  #jan {
     flex: 1; min-width: 0;
     padding: 9px 12px;
     font: var(--fs-lead)/1.4 inherit;
@@ -290,7 +290,7 @@
     border: 1px solid var(--line);
     border-radius: 9px;
   }
-  #jan:focus, #jkey-in:focus { outline: 2px solid var(--amber); outline-offset: -1px; border-color: var(--amber); }
+  #jan:focus { outline: 2px solid var(--amber); outline-offset: -1px; border-color: var(--amber); }
   /* 匯入區塊的兩顆按鈕（「匯入」與「用這個命名」）性質相同，共用同一套外觀。
      原本各寫一份，藥丸形與圓角矩形並排看起來像兩種不同層級的控制項 */
   .btn-amber {
@@ -428,53 +428,6 @@
   }
   .cand-cancel:hover { color: var(--brown); }
   .cand-cancel:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; border-radius: 4px; }
-
-  /* ---- jina key ----
-     平常收成一行、只報狀態：填一次就不必再看它，攤開會搶走 JAN 欄位的位置。
-     匯入因 key 失敗時由程式打開 */
-  #jkey { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font: var(--fs-meta)/1.6 inherit; }
-  #jkey > summary {
-    display: flex; align-items: baseline; gap: 6px;
-    list-style: none;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  #jkey > summary::-webkit-details-marker { display: none; }
-  #jkey > summary::before {
-    content: "";
-    flex: none;
-    width: 11px; height: 11px;
-    background: currentColor;
-    -webkit-mask: var(--ic-chevron) center / contain no-repeat;
-            mask: var(--ic-chevron) center / contain no-repeat;
-    transition: transform .15s;
-    align-self: center;
-  }
-  #jkey[open] > summary::before { transform: rotate(90deg); }
-  #jkey > summary:hover { color: var(--brown); }
-  #jkey > summary:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; border-radius: 4px; }
-  #jkey > summary b { flex: none; color: var(--brown); }
-  #jkey-state { min-width: 0; font-variant-numeric: tabular-nums; }
-  #jkey-state.warn { color: var(--warn); font-weight: 600; }
-  #jkey-state.bad  { color: var(--bad);  font-weight: 600; }
-  #jkey p { margin: 8px 0; color: var(--note); }
-  #jkey-msg { margin-top: 7px; min-height: 19px; color: var(--muted); overflow-wrap: anywhere; }
-  #jkey-msg.err  { color: var(--bad); }
-  #jkey-msg.done { color: var(--ok); font-weight: 600; }
-  .jkey-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; }
-  .jkey-links a, #jkey-del {
-    padding: 0;
-    font: inherit;
-    color: var(--brown);
-    background: none;
-    border: none;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-  }
-  #jkey-del { color: var(--muted); }
-  #jkey-del[hidden] { display: none; }
-  .jkey-links a:focus-visible, #jkey-del:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; border-radius: 4px; }
 
   /* 光有一行商品名稱看不出那是什麼，所以補一行小標題 */
   #imp-name .k {
@@ -1115,23 +1068,6 @@
           <div id="imp-msg"></div>
         </div>
         <div id="imp-picks" hidden></div>
-
-        <!-- 查 amiami.com 要用使用者自己的 jina key。這是純靜態頁，寫死一組等於公開 -->
-        <details id="jkey">
-          <summary><b>jina key</b><span id="jkey-state"></span></summary>
-          <p>amiami.jp 查不到時，會改查 amiami.com，這一步需要一組 jina key。<b>免費、不用註冊</b>，填一次就好。key 只存在這個瀏覽器裡，也只會送給 jina。</p>
-          <div class="improw">
-            <input id="jkey-in" type="password" placeholder="貼上 jina_ 開頭的 key"
-                   autocomplete="off" spellcheck="false" aria-label="jina key" aria-describedby="jkey-msg">
-            <button type="button" id="jkey-save" class="btn-amber">儲存</button>
-          </div>
-          <div id="jkey-msg" aria-live="polite"></div>
-          <div class="jkey-links">
-            <a href="https://jina.ai/api-key/" target="_blank" rel="noopener noreferrer">取得免費 key</a>
-            <a href="https://jina.ai/api-dashboard/key-manager/" target="_blank" rel="noopener noreferrer">查看用量與加值</a>
-            <button type="button" id="jkey-del" hidden>移除這組 key</button>
-          </div>
-        </details>
       </div>
 
       <!-- 匯入到的商品名稱放在這裡而不是匯入區：「用這個命名」寫的就是正
@@ -1297,10 +1233,10 @@
       <li>再次選檔是<b>加在後面</b>，不會清掉已經調好的東西。要重來請用右上角的「清空」——它會先要你確認，不會自己逾時，按 <kbd>Esc</kbd> 或「取消」都能退出。</li>
       <li>本工具遮的是<b>解剖部位</b>，不判斷「這張圖違不違規」，也不保證通過任何平台的審核。</li>
       <li>胸部偵測相當穩定，<b>私處是最弱的一環</b>（實測召回約一半），請務必逐張確認。</li>
-      <li>左邊可以貼 <b>JANコード</b> 從 amiami 匯入商品圖與說明。匯入會經過 <code>r.jina.ai</code> 與 <code>images.weserv.nl</code> 兩個外部服務——<b>送出的只有這個 JAN、amiami 的公開網址，以及你填的 jina key（只送給 jina），你自己的照片不會被送出</b>。amiami 的圖片不發 CORS 標頭也擋一般請求，不經代理就拿不到位元組，畫到畫布上還會讓輸出直接失敗。</li>
+      <li>左邊可以貼 <b>JANコード</b> 從 amiami 匯入商品圖與說明。匯入會經過 <code>r.jina.ai</code>、<code>images.weserv.nl</code> 與本站的查詢服務（Cloudflare）——<b>送出的只有這個 JAN 與 amiami 的公開網址，你自己的照片不會被送出</b>。amiami 的圖片不發 CORS 標頭也擋一般請求，不經代理就拿不到位元組，畫到畫布上還會讓輸出直接失敗。</li>
       <li><b>預設查 amiami.jp，取不到或查無時依序改試 amiami.com 英文站、中文站</b>（商品代碼三站共用；只在 amiami.com 上架的商品也找得到）。就算是在備援站搜到的，擷取商品頁時仍會先回 amiami.jp 拿日文原文規格。規格只能從備援站取得時（英文），以<b>內建用語對照表</b>逐行轉成 amiami.jp 的寫法並標明來源；<b>對不上的行保留英文、以底色標出</b>，不做機器翻譯——錯的日文貼上架比英文更糟。英文原文可展開對照。</li>
       <li><b>失敗訊息會寫明是哪一站、哪一步</b>。遇到 amiami 的 Cloudflare 驗證頁會短暫重抓一次，仍不行就換站；三站都不行時會逐站列出原因。代理服務本身限流時直接停止、不換站——換站也是打同一個代理。</li>
-      <li><b>查 amiami.com 需要一組 jina key</b>（免費、不用註冊），在匯入欄位下方的「jina key」填一次即可。key <b>只存在這個瀏覽器</b>，換電腦或清除瀏覽資料後要重填；多人共用的電腦用完請按「移除這組 key」。旁邊會顯示<b>約可再匯入幾件</b>，那是用每件約 4,000 tokens 估的；額度用完時會明說，到 jina 加值或換一組 key 就能繼續。</li>
+      <li>查 amiami.com 的次數有上限，太頻繁或當天用完時會<b>寫明多久後再試</b>；若訊息請你通知網站管理者，把整句話傳過去就好。</li>
       <li>匯入到的<b>商品說明</b>會顯示在右欄，只取商品頁的<b>製品仕様</b>那一段（解説不取），可以「複製全部」。來自 amiami.jp 的文字是<b>原樣日文</b>，不改動；它只出現在畫面上，<b>不會被打包進 ZIP</b>。</li>
       <li>照片全程在瀏覽器內處理，<b>你的照片不會上傳到任何地方</b>；只有 JAN 匯入會對外發出請求，而且送出的不含任何照片。完全不用匯入的話，全程不會有任何對外連線。</li>
       <li>iPhone 的 HEIC 檔請用 <b>Safari</b> 開啟本頁，Chrome 無法解碼。</li>
@@ -1360,12 +1296,6 @@
   const bulkEl   = document.getElementById('bulk');
   const undoBtn  = document.getElementById('undo');
   const janEl       = document.getElementById('jan');
-  const keyBox      = document.getElementById('jkey');
-  const keyState    = document.getElementById('jkey-state');
-  const keyIn       = document.getElementById('jkey-in');
-  const keySave     = document.getElementById('jkey-save');
-  const keyDel      = document.getElementById('jkey-del');
-  const keyMsgEl    = document.getElementById('jkey-msg');
   const impGo       = document.getElementById('imp-go');
   const impGoLabel  = impGo.querySelector('.t');
   const impGoBar    = impGo.querySelector('.ip');
@@ -3431,14 +3361,13 @@
    *   site 為某一站   該站這一步失敗（單站錯誤不會單獨浮上來，但保留以防萬一）
    *   site 為 'all'   三站都失敗，訊息已由 lib 逐站列好
    *   site 為 'proxy' 代理服務本身出錯，與 amiami 哪一站無關
-   *   site 為 'key'   jina key 的問題，訊息已含先前各站的結果
+   *   site 為 'relay' 查詢中繼的問題（額度、次數上限…），訊息已含先前各站的結果
    */
   function describe(err) {
     const stage = STAGE_LABEL[err.stage];
     if (!stage) return '匯入失敗：' + (err.message || err);
     if (err.site === 'all')   return `${stage}失敗（所有站）：${err.message}`;
-    if (err.site === 'proxy') return `${stage}失敗：${err.message}`;
-    if (err.site === 'key')   return `${stage}失敗：${err.message}${err.kind === 'needKey' ? '（免費），請在下方填入' : ''}`;
+    if (err.site === 'proxy' || err.site === 'relay') return `${stage}失敗：${err.message}`;
     const where = siteLabel(err.site);
     return `${where ? where + ' ' : ''}${stage}失敗：${err.message || err}`;
   }
@@ -3448,133 +3377,8 @@
     impMsgEl.className = cls || '';
   }
 
-  // ---- jina key 與額度 ----
-  //
-  // key 是使用者自己的，只放 localStorage、只以標頭送給 r.jina.ai（見 lib/amiami.js）。
-  // 頁面載入時不查餘額：沒用到匯入就不該有任何對外連線。
-
-  const KEY_STORE = 'ms.jinaKey';
-  // 2026-12-26 實測：搜尋 385 ＋ 商品頁 2,327（14 張圖庫）。抓寬一點，寧可少報
-  const TOKENS_PER_IMPORT = 4000;
-  const LOW_IMPORTS = 50;
-
-  let jinaKey = readKey();
-  let keyLeft = null;      // 剩餘 tokens；null＝還不知道，不是 0
-  let keyBad = false;      // jina 說過這組 key 無效
-  let usedKey = false;     // 這次匯入有沒有打到需要 key 的站
-  let keyAsked = false;    // 上一次匯入正卡在 key，狀態列還留著那則錯誤
-
-  // 隱私模式或封鎖網站資料時 localStorage 會直接拋錯；那時 key 只在這次開著的頁面有效
-  function readKey() {
-    try { return localStorage.getItem(KEY_STORE) || ''; } catch (err) { return ''; }
-  }
-  function storeKey(k) {
-    try {
-      if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE);
-      return true;
-    } catch (err) { return false; }
-  }
-
-  function keyMsg(text, cls) {
-    keyMsgEl.textContent = text;
-    keyMsgEl.className = cls || '';
-  }
-
-  /** 收合時也看得到的那一句。一般人看得懂的單位是「件」，tokens 留在展開後的說明 */
-  function renderKey() {
-    let text = '未設定', cls = '';
-    if (jinaKey) {
-      const n = keyLeft == null ? null : Math.floor(keyLeft / TOKENS_PER_IMPORT);
-      if (keyBad)                { text = '這組 key 無效，請重新填入'; cls = 'bad'; }
-      else if (n == null)        { text = '已設定'; }
-      else if (n < 1)            { text = '額度用完了，請加值或換一組'; cls = 'bad'; }
-      else if (n < LOW_IMPORTS)  { text = `額度快用完，約可再匯入 ${n} 件`; cls = 'warn'; }
-      else                       { text = `已設定，約可再匯入 ${n.toLocaleString('en-US')} 件`; }
-    }
-    keyState.textContent = text;
-    keyState.className = cls;
-    keyDel.hidden = !jinaKey;
-  }
-
-  /** 尾碼讓人分得出填的是哪一組，又不必把整組 key 攤在畫面上 */
-  const keyDetail = () => `目前的 key 尾碼 …${jinaKey.slice(-4)}` +
-    (keyLeft == null ? '' : `，剩餘 ${keyLeft.toLocaleString('en-US')} tokens`);
-
-  /** 問 jina 還剩多少。查不到就維持原樣——餘額只是提示，不該變成匯入的錯誤 */
-  async function refreshBalance() {
-    const k = jinaKey;
-    if (!k) return;
-    let left = null, bad = false;
-    try { left = await MS.amiami.jinaBalance(k); }
-    catch (err) {
-      if (err.kind === 'badKey') bad = true;
-      else if (err.kind === 'noBalance') left = 0;
-      else return;
-    }
-    if (k !== jinaKey) return;          // 等待期間換了 key，這個答案是上一組的
-    keyBad = bad;
-    if (left != null) keyLeft = left;
-    renderKey();
-    if (!bad) keyMsg(keyDetail());
-  }
-
-  async function saveKey() {
-    const k = keyIn.value.trim().replace(/^Bearer\s+/i, '');
-    if (!k) { keyMsg('請先貼上 key', 'err'); keyIn.focus(); return; }
-    // 標頭只能放 ASCII；中文或空白會讓 fetch 直接拋錯，看起來像「連不上代理」
-    if (!/^[\x21-\x7e]+$/.test(k)) { keyMsg('key 裡夾了空白或其他文字，請重新複製', 'err'); keyIn.focus(); return; }
-
-    keySave.disabled = true;
-    keyMsg('確認中');
-    let left = null, note = '';
-    try { left = await MS.amiami.jinaBalance(k); }
-    catch (err) {
-      if (err.kind === 'badKey') { keyMsg(err.message, 'err'); keyIn.focus(); return; }
-      if (err.kind === 'noBalance') left = 0;
-      else note = '，但現在連不上 jina，還沒確認能不能用';
-    } finally { keySave.disabled = false; }
-
-    const kept = storeKey(k);
-    jinaKey = k;
-    keyLeft = left;
-    keyBad = false;
-    keyIn.value = '';
-    renderKey();
-    if (!kept) note += '（瀏覽器不允許儲存，關掉頁面後要重填）';
-    keyMsg(`已儲存${note}。${keyDetail()}`, note ? '' : 'done');
-    // 紅字留著會讓人以為填了也沒用；換成下一步要做什麼
-    if (keyAsked && left !== 0) { keyAsked = false; impStatus('key 填好了，請再按一次「匯入」'); }
-  }
-
-  function removeKey() {
-    storeKey('');
-    jinaKey = '';
-    keyLeft = null;
-    keyBad = false;
-    renderKey();
-    keyMsg('已從這個瀏覽器移除');
-  }
-
-  /** 匯入卡在 key：把狀態寫對、打開填寫處，讓人不必自己找 */
-  function showKeyError(err) {
-    if (err.site !== 'key') return;
-    usedKey = false;                    // 問題已經知道了，不必再去問餘額
-    keyAsked = true;
-    if (err.kind === 'badKey') keyBad = true;
-    if (err.kind === 'noBalance') keyLeft = 0;
-    renderKey();
-    keyMsg(jinaKey ? keyDetail() : '');
-    keyBox.open = true;
-  }
-
-  keySave.addEventListener('click', saveKey);
-  keyIn.addEventListener('keydown', ev => {
-    if (ev.key === 'Enter') { ev.preventDefault(); if (!keySave.disabled) saveKey(); }
-  });
-  keyDel.addEventListener('click', removeKey);
-  // 聽 click 而不是 toggle：showKeyError 用程式打開時不必再問一次
-  keyBox.querySelector('summary').addEventListener('click', () => { if (!keyBox.open) refreshBalance(); });
-  renderKey();
+  // 1.10.0 曾讓使用者自己填 jina key 並存在這裡；現在 key 在中繼那邊，留著只是多一份外流的機會
+  try { localStorage.removeItem('ms.jinaKey'); } catch (err) { /* 瀏覽器不允許存取，也就沒有東西要清 */ }
 
   // ---- 匯入進度：按鈕底部的那條線 ----
 
@@ -3597,12 +3401,10 @@
   // 每一段各自知道自己是誰，所以由呼叫端把 step 綁進去
   const STEP_TEXT = { search: '搜尋中', detail: '擷取商品頁' };
   const importOpts = step => ({
-    key: jinaKey,
     onWait: (site, n, total) => { prog(step, n / total); impStatus(`${siteLabel(site)} 驗證中，重試 ${n} / ${total}`); },
     // jp 是預設來源，只有換到備援站時才特別說「改試」。不寫「jp 取不到」——
     // jp 也可能是明確查無才換站的，那不是取不到
     onSite: site => {
-      if (site !== 'jp') usedKey = true;
       prog(step, null);
       impStatus(site === 'jp' ? `${STEP_TEXT[step]}（${siteLabel(site)}）`
                               : `${STEP_TEXT[step]}：改試 ${siteLabel(site)}`);
@@ -3616,8 +3418,7 @@
     janEl.disabled = on;
     impGo.classList.toggle('busy', on);
     impGoLabel.textContent = on ? '匯入中' : '匯入';
-    if (on) { usedKey = false; keyAsked = false; }
-    else {
+    if (!on) {
       impGo.classList.remove('wait');
       impGoBar.style.transform = 'scaleX(0)';
     }
@@ -3649,16 +3450,9 @@
       impStatus(`找到 ${hits.length} 筆，點選要匯入的那一筆`);
     } catch (err) {
       impStatus(describe(err), 'err');
-      showKeyError(err);
     } finally {
-      endImport();
+      setImporting(false);
     }
-  }
-
-  /** 用到 key 的那次匯入結束後更新餘額；不等它，匯入已經完成了 */
-  function endImport() {
-    setImporting(false);
-    if (usedKey) refreshBalance();
   }
 
   async function pickProduct(gcode) {
@@ -3666,8 +3460,8 @@
     setImporting(true);
     hidePicks();
     try { await importProduct(gcode); }
-    catch (err) { impStatus(describe(err), 'err'); showKeyError(err); }
-    finally { endImport(); }
+    catch (err) { impStatus(describe(err), 'err'); }
+    finally { setImporting(false); }
   }
 
   /** 呼叫端負責 setImporting 的開關 */

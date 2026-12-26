@@ -3,7 +3,7 @@
  *
  *   node tools/verify/studio-import.mjs
  *
- * 不碰真實網路：r.jina.ai 與 images.weserv.nl 的請求全部以 Playwright 攔截，
+ * 不碰真實網路：r.jina.ai、查詢中繼與 images.weserv.nl 的請求全部以 Playwright 攔截，
  * 依 fixtures/ 的樣本回應；圖片是頁面內現畫的小 JPEG。所以這支不需要 test/ 測試圖，
  * 也不受 amiami 或代理當下是否可用的影響。
  *
@@ -48,23 +48,23 @@ const server = http.createServer((req, res) => {
 
 const fixture = n => fs.readFileSync(path.join(FIX, n), 'utf8');
 const JAN = '4570000000001';
-const API = 'https://api.amiami.com/api/v1.0/';
+const RELAY = /const RELAY\s+= '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'lib/amiami.js'), 'utf8'))[1];
 const S = {
   jp:  `https://www.amiami.jp/top/search/list?s_keywords=${JAN}`,
-  eng: `${API}items?pagemax=20&lang=eng&s_keywords=${JAN}`,
-  cn:  `${API}items?pagemax=20&lang=cn&s_keywords=${JAN}`,
+  eng: `${RELAY}search?lang=eng&jan=${JAN}`,
+  cn:  `${RELAY}search?lang=cn&jan=${JAN}`,
 };
 const D = (gcode, site) => ({
   jp:  `https://www.amiami.jp/top/detail/detail?gcode=${gcode}`,
-  eng: `${API}item?gcode=${gcode}&lang=eng`,
-  cn:  `${API}item?gcode=${gcode}&lang=cn`,
+  eng: `${RELAY}item?lang=eng&gcode=${gcode}`,
+  cn:  `${RELAY}item?lang=cn&gcode=${gcode}`,
 })[site];
 
-// 送 JSON body 或 x-no-cache 標頭都會觸發 CORS 預檢；真的 jina 會放行，這裡照樣回
+// x-no-cache 標頭會觸發 CORS 預檢；真的 jina 會放行，這裡照樣回
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
-  'access-control-allow-methods': 'GET, POST',
+  'access-control-allow-methods': 'GET',
 };
 
 const browser = await chromium.launch();
@@ -86,42 +86,27 @@ const JPEG = await (async () => {
 
 /**
  * 開一個 studio，裝上路由表（目標網址 → 依序回應的陣列）並執行一次匯入。
- * 回傳：狀態列歷來出現過的所有文字、最終狀態、jina 請求清單、直接打 amiami 的請求。
- *
- * key 為使用者已存的 jina key（空字串＝沒填過）。與真的 jina 一樣，POST 沒帶 key 回 401。
- * balance 是餘額端點依序回應的 tokens；數字以外的值代表 key 無效。
+ * 回傳：狀態列歷來出現過的所有文字、最終狀態、對外請求清單（jp 為目標網址、com 為
+ * 中繼網址）、直接打 amiami 的請求。oldKey 模擬 1.10.0 時使用者存過的 key。
  */
-const KEY = 'jina_testkey0001';
-async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, key = KEY, balance = [9996551], onDone = null } = {}) {
+async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, oldKey = '', onDone = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 950 } });
   const page = await ctx.newPage();
   const jinaCalls = [];
-  const posts = [];
+  const relayed = [];
   const direct = [];
   const counts = {};
-  const auths = [];        // [目標, Authorization]
-  let balanceCalls = 0;
 
   page.on('request', r => {
     if (/^https?:\/\/(www\.|img\.|api\.)?amiami\.(jp|com)\//.test(r.url())) direct.push(r.url());
   });
-  // jp：GET r.jina.ai/<網址>；com：POST r.jina.ai，目標網址在 body 的 url
-  await page.route('https://r.jina.ai/**', route => {
+  // jp：GET r.jina.ai/<網址>；com：GET 中繼，重抓時多一個 fresh=1
+  const answer = route => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-    const post = req.method() === 'POST';
-    const auth = req.headers().authorization || '';
-    if (!post && req.url() === 'https://r.jina.ai/') {
-      const left = balance[Math.min(balanceCalls++, balance.length - 1)];
-      return typeof left === 'number'
-        ? route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ code: 200, status: 20000, data: { balanceLeft: left } }) })
-        : route.fulfill({ status: 401, contentType: 'application/json', headers: CORS, body: fixture('jina-bad-key.json') });
-    }
-    const target = post ? req.postDataJSON().url : req.url().replace('https://r.jina.ai/', '');
+    const target = req.url().replace('https://r.jina.ai/', '').replace(/&fresh=1$/, '');
     jinaCalls.push(target);
-    auths.push([target, auth]);
-    if (post) posts.push({ target, key: ((req.postDataJSON().customHeader) || {})['X-User-Key'] || '' });
-    if (post && !auth) return route.fulfill({ status: 401, contentType: 'application/json', headers: CORS, body: fixture('jina-need-key.json') });
+    if (req.url().startsWith(RELAY)) relayed.push({ url: req.url(), method: req.method(), auth: req.headers().authorization || '' });
     const list = routes[target];
     if (!list) return route.fulfill({ status: 422, contentType: 'application/json', headers: CORS, body: fixture('jina-error.json') });
     const i = Math.min(counts[target] = (counts[target] || 0) + 1, list.length) - 1;
@@ -131,7 +116,9 @@ async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, k
       headers: CORS,
       body: list[i].body,
     });
-  });
+  };
+  await page.route('https://r.jina.ai/**', answer);
+  await page.route(RELAY + '**', answer);
   await page.route('https://images.weserv.nl/**', route => route.fulfill({
     status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: JPEG,
   }));
@@ -141,10 +128,9 @@ async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, k
     window.__copied = null;
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } } });
   });
-  // 只在還沒有值時寫入：重新整理後要看到的是頁面自己存的，不是測試塞的
-  if (key) await page.addInitScript(k => { if (localStorage.getItem('ms.jinaKey') === null) localStorage.setItem('ms.jinaKey', k); }, key);
+  if (oldKey) await page.addInitScript(k => localStorage.setItem('ms.jinaKey', k), oldKey);
   await page.goto(`http://localhost:${PORT}/studio.html`);
-  const atLoad = { balanceCalls, state: await page.textContent('#jkey-state') };
+  const atLoad = { calls: jinaCalls.length, key: await page.evaluate(() => localStorage.getItem('ms.jinaKey')) };
   // 狀態列是一行會被覆寫的文字；中途的「改試…」只能靠觀察者收集
   await page.evaluate(() => {
     window.__msgs = [];
@@ -170,10 +156,7 @@ async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, k
   }
   const extra = onDone ? await onDone(page) : null;
   const state = await page.evaluate(() => ({
-    keyOpen: document.getElementById('jkey').open,
-    keyState: document.getElementById('jkey-state').textContent,
-    keyCls: document.getElementById('jkey-state').className,
-    keyMsg: document.getElementById('jkey-msg').textContent,
+    panel: document.getElementById('import').innerText,
     copied: window.__copied,
     en: [...document.querySelectorAll('#exp-body .exp-b .exp-en')].map(e => e.textContent),
     orig: [...document.querySelectorAll('#exp-body .exp-orig')].map(d => ({ open: d.open, text: d.querySelector('.exp-b').textContent })),
@@ -188,7 +171,7 @@ async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, k
     name: document.querySelector('#imp-name .t') ? document.querySelector('#imp-name .t').textContent : '',
   }));
   await ctx.close();
-  return { ...state, jinaCalls, posts, direct, auths, atLoad, extra, balanceCalls };
+  return { ...state, jinaCalls, relayed, direct, atLoad, extra };
 }
 
 const ok200 = f => [{ body: fixture(f) }];
@@ -204,7 +187,7 @@ console.log('\njp 正常');
   check('jp 來源不加備援標示', r.src.length === 0, r.src.join());
   check('jp 來源不經對照表：沒有英文原文、沒有標色', r.orig.length === 0 && r.en.length === 0, JSON.stringify([r.orig, r.en]));
   check('jp 來源「複製全部」原樣', !!r.copied && r.copied.startsWith('製品仕様\n塗装済み完成品'), JSON.stringify(r.copied));
-  check('沒有任何 amiami.com 請求', !r.jinaCalls.some(u => u.includes('amiami.com')), r.jinaCalls.join(' '));
+  check('不動用查詢中繼', r.relayed.length === 0, JSON.stringify(r.relayed));
   check('沒有直接打 amiami 的請求', r.direct.length === 0, r.direct.join(' '));
   check('商品名可填入', !r.nameHidden && r.name.includes('測試商品'), r.name);
 }
@@ -237,8 +220,9 @@ console.log('\n只在 amiami.com 上架（jp 查無 → 英文站 API）');
         !r.copied.includes('Specifications') && !r.copied.includes('來源') && !r.copied.includes('英文原文'),
         JSON.stringify(r.copied));
   check('商品名用日文名', !r.nameHidden && r.name === 'テスト手辦 1/7スケールフィギュア', r.name);
-  check('amiami.com 的請求都是 POST 且帶金鑰',
-        r.posts.length === 2 && r.posts.every(p => p.target.startsWith(API) && p.key === 'amiami_dev'), JSON.stringify(r.posts));
+  check('amiami.com 的請求都走中繼，只送 JAN 或商品編號，不帶 key',
+        JSON.stringify(r.relayed.map(q => [q.url.replace(RELAY, ''), q.method, q.auth])) ===
+        JSON.stringify([[`search?lang=eng&jan=${JAN}`, 'GET', ''], ['item?lang=eng&gcode=FIGURE-206235', 'GET', '']]), JSON.stringify(r.relayed));
   check('沒有直接打 amiami 的請求', r.direct.length === 0, r.direct.join(' '));
 }
 
@@ -396,125 +380,25 @@ console.log('\n商品名只有站名');
 
 const jpDown = { [S.jp]: ok200('challenge.md'), [D('FIGURE-206235', 'jp')]: ok200('challenge.md') };
 const comUp  = { [S.eng]: ok200('api-search-one.md'), [D('FIGURE-206235', 'eng')]: ok200('api-item-full.md') };
-const stateIs = (page, re) => page.waitForFunction(src => new RegExp(src).test(document.getElementById('jkey-state').textContent), re.source, { timeout: 5000 });
 
-console.log('\njina key：沒填過 → 填入 → 匯入成功');
+console.log('\n使用者完全不接觸 key');
 {
-  const r = await importWith({ ...jpDown, ...comUp }, {
-    key: '', balance: [9996551, 9993839],
-    onDone: async page => {
-      const before = await page.evaluate(() => ({
-        msg: document.getElementById('imp-msg').textContent, open: document.getElementById('jkey').open,
-        state: document.getElementById('jkey-state').textContent, rows: document.querySelectorAll('#list li').length,
-        del: document.getElementById('jkey-del').hidden, type: document.getElementById('jkey-in').type,
-        links: [...document.querySelectorAll('.jkey-links a')].map(a => [a.href, a.rel]),
-      }));
-      fs.mkdirSync(path.join(HERE, 'out'), { recursive: true });
-      await page.locator('#import').screenshot({ path: path.join(HERE, 'out', 'import-key-needed.png') });
-      await page.fill('#jkey-in', '  Bearer jina_testkey0002 ');
-      await page.press('#jkey-in', 'Enter');
-      await stateIs(page, /件/);
-      const saved = await page.evaluate(() => ({
-        store: localStorage.getItem('ms.jinaKey'), input: document.getElementById('jkey-in').value,
-        state: document.getElementById('jkey-state').textContent, msg: document.getElementById('jkey-msg').textContent,
-        imp: [document.getElementById('imp-msg').textContent, document.getElementById('imp-msg').className],
-        body: document.body.innerText.includes('jina_testkey0002'),
-      }));
-      await page.locator('#import').screenshot({ path: path.join(HERE, 'out', 'import-key-saved.png') });
-      await page.click('#imp-go');
-      await page.waitForFunction(() => document.querySelectorAll('#list li').length > 0, null, { timeout: 30000 });
-      await stateIs(page, /2,498/);
-      return { before, saved };
-    },
-  });
-  const { before, saved } = r.extra;
-  check('錯誤訊息說明 jp 的結果與需要免費的 key',
-        before.msg.includes('Cloudflare 驗證未通過') && before.msg.includes('需要 jina key（免費），請在下方填入'), before.msg);
-  check('自動打開填寫處，清單不變', before.open && before.rows === 0 && before.state === '未設定' && before.del, JSON.stringify(before));
-  check('輸入框遮住內容', before.type === 'password', before.type);
-  check('附上取得與加值的連結，且不洩漏來源頁', before.links.length === 2 && before.links.every(([h, rel]) => h.startsWith('https://jina.ai/') && rel.includes('noopener')), JSON.stringify(before.links));
-  check('儲存時去掉空白與 Bearer 前綴', saved.store === 'jina_testkey0002', saved.store);
-  check('存好後清空輸入框，畫面上不出現整組 key', saved.input === '' && !saved.body && saved.msg.includes('…0002'), JSON.stringify(saved));
-  check('存好後錯誤紅字換成下一步', saved.imp[0] === 'key 填好了，請再按一次「匯入」' && saved.imp[1] === '', JSON.stringify(saved.imp));
-  check('顯示約可再匯入幾件', saved.state === '已設定，約可再匯入 2,499 件', saved.state);
-  check('再按匯入就成功', r.rows === 4 && r.cls === 'done', `${r.rows} ${r.msg}`);
-  check('匯入後更新餘額', r.keyState === '已設定，約可再匯入 2,498 件', r.keyState);
-  check('key 只送給 amiami.com 的請求，jp 沒帶',
-        r.auths.filter(([, a]) => a).every(([t, a]) => t.startsWith(API) && a === 'Bearer jina_testkey0002') &&
-        r.auths.filter(([t]) => t.includes('amiami.jp')).every(([, a]) => !a), JSON.stringify(r.auths));
+  const r = await importWith({ ...jpDown, ...comUp }, { until: 'list', oldKey: 'jina_testkey0001' });
+  check('什麼都不用填，改查 amiami.com 就成功', r.rows === 4 && r.cls === 'done', `${r.rows} ${r.msg}`);
+  check('匯入區塊沒有任何與 key 有關的字', !/key|jina|金鑰|額度/i.test(r.panel), r.panel);
+  check('開啟頁面時不對外連線', r.atLoad.calls === 0, String(r.atLoad.calls));
+  check('以前存在瀏覽器裡的 key 會清掉', r.atLoad.key === null, String(r.atLoad.key));
 }
 
-console.log('\njina key：已存過的 key');
-{
-  const r = await importWith({ [S.jp]: ok200('search-one.md'), [D('FIGURE-206235', 'jp')]: ok200('detail-full.md') }, { until: 'list' });
-  check('頁面載入時不對外連線，只顯示已設定', r.atLoad.balanceCalls === 0 && r.atLoad.state === '已設定', JSON.stringify(r.atLoad));
-  check('jp 就查得到時不動用 key，也不查餘額', r.balanceCalls === 0 && r.auths.every(([, a]) => !a), JSON.stringify([r.balanceCalls, r.auths]));
-  check('key 區塊維持收合', !r.keyOpen);
-}
-
-console.log('\njina key：額度提示');
-{
-  let r = await importWith({ ...jpDown, ...comUp }, { until: 'list', balance: [120000], onDone: page => stateIs(page, /件/) });
-  check('剩不多時提醒，匯入照常完成', r.cls === 'done' && r.keyCls === 'warn' && r.keyState === '額度快用完，約可再匯入 30 件', `${r.keyCls} ${r.keyState}`);
-
-  r = await importWith({ ...jpDown, [S.eng]: [{ status: 402, body: fixture('jina-no-balance.json') }] }, {
-    balance: [8000000],
-    onDone: async page => {
-      const failed = await page.evaluate(() => ({ state: document.getElementById('jkey-state').textContent, cls: document.getElementById('jkey-state').className }));
-      // 去 jina 加值回來：收合再打開就會重新問
-      await page.click('#jkey > summary');
-      await page.click('#jkey > summary');
-      await stateIs(page, /2,000/);
-      return failed;
-    },
-  });
-  check('額度用完：錯誤訊息明說並給出處理方式', r.cls === 'err' && r.msg.includes('額度用完了，請加值或換一組 key'), r.msg);
-  check('額度用完：狀態為紅字並打開 key 區塊', r.extra.cls === 'bad' && r.extra.state.includes('額度用完') && r.keyOpen, JSON.stringify(r.extra));
-  check('加值後重新打開就會更新', r.keyState === '已設定，約可再匯入 2,000 件', r.keyState);
-  check('MUST NOT 顯示為查無、清單不變', !r.msg.includes('查無') && r.rows === 0, r.msg);
-}
-
-console.log('\njina key：無效與移除');
-{
-  let r = await importWith({ ...jpDown, [S.eng]: [{ status: 401, body: fixture('jina-bad-key.json') }] }, {
-    balance: ['bad'],
-    onDone: async page => {
-      const s = await page.textContent('#jkey-state');
-      await page.fill('#jkey-in', 'jina_wrongkey');
-      await page.click('#jkey-save');
-      await page.waitForFunction(() => document.getElementById('jkey-msg').className === 'err');
-      const wrong = await page.evaluate(() => [localStorage.getItem('ms.jinaKey'), document.getElementById('jkey-msg').textContent]);
-      await page.fill('#jkey-in', 'jina_中文');
-      await page.click('#jkey-save');
-      const cjk = await page.textContent('#jkey-msg');
-      return { s, wrong, cjk };
-    },
-  });
-  check('匯入時 key 無效：狀態說明要重填', r.extra.s === '這組 key 無效，請重新填入', r.extra.s);
-  check('填入無效的 key 不會存，也不蓋掉原本的', r.extra.wrong[0] === KEY && r.extra.wrong[1].includes('不認得這組 key'), JSON.stringify(r.extra.wrong));
-  check('夾了中文時直接指出，不會誤報連不上代理', r.extra.cjk.includes('夾了空白或其他文字'), r.extra.cjk);
-}
-{
-  const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } });
-  const page = await ctx.newPage();
-  await page.route('https://r.jina.ai/**', r => r.request().method() === 'OPTIONS'
-    ? r.fulfill({ status: 204, headers: CORS }) : r.abort());
-  await page.goto(`http://localhost:${PORT}/studio.html`);
-  await page.click('#jkey > summary');
-  await page.fill('#jkey-in', 'jina_testkey0003');
-  await page.click('#jkey-save');
-  await page.waitForFunction(() => document.getElementById('jkey-msg').textContent.includes('已儲存'));
-  const m = await page.evaluate(() => ({
-    msg: document.getElementById('jkey-msg').textContent, state: document.getElementById('jkey-state').textContent,
-    over: document.getElementById('import').scrollWidth - document.getElementById('import').clientWidth,
-  }));
-  check('連不上 jina 時照樣儲存，並說明還沒確認', m.msg.includes('還沒確認能不能用') && m.state === '已設定', JSON.stringify(m));
-  check('400px 寬：key 區塊沒有溢出', m.over <= 0, String(m.over));
-  await page.click('#jkey-del');
-  await page.reload();
-  const gone = await page.evaluate(() => [localStorage.getItem('ms.jinaKey'), document.getElementById('jkey-state').textContent]);
-  check('移除後重新整理仍是未設定', gone[0] === null && gone[1] === '未設定', JSON.stringify(gone));
-  await ctx.close();
+console.log('\n查詢中繼不能用');
+for (const [kind, status, words] of [
+  ['noBalance', 503, '額度用完），請通知網站管理者'],
+  ['busy', 429, '請等一分鐘再試'],
+  ['daily', 429, '請在明天早上 8 點後再試'],
+]) {
+  const r = await importWith({ ...jpDown, [S.eng]: [{ status, body: JSON.stringify({ kind }) }] });
+  check(`${kind}：說明原因與下一步`, r.cls === 'err' && r.msg.startsWith('搜尋失敗：amiami.jp：') && r.msg.includes(words), r.msg);
+  check(`${kind}：不顯示為查無、清單不變`, !r.msg.includes('查無') && r.rows === 0, r.msg);
 }
 
 await browser.close();
