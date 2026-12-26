@@ -1,0 +1,22 @@
+{
+  // 部署：在這個資料夾執行 npx wrangler deploy
+  // jina key 不在這裡，也不可以寫在這裡：放在 Cloudflare 的 Secret「JINA_KEY」，重新部署不會動到它
+  "name": "amiami-relay",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  // 不留查詢紀錄
+  "observability": { "enabled": false },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://one-liang.github.io",
+    // 全站一天最多幾次查詢；匯入一件商品約 2 次
+    "DAILY_LIMIT": "600"
+  },
+  "ratelimits": [
+    { "name": "PER_IP", "namespace_id": "4501", "simple": { "limit": 40, "period": 60 } }
+  ],
+  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "DailyBudget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyBudget"] }]
+}

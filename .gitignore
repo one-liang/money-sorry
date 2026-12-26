@@ -27,3 +27,5 @@ tools/verify/out/
 
 # 註：models/320n.onnx（約 12MB）刻意進版控——clone 下來就能用，
 # 不需要額外的下載步驟。vendor/ 的 onnxruntime-web 同理。
+# wrangler 的本機暫存
+.wrangler/
