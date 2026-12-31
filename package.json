@@ -6,9 +6,11 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "eslint src vite.config.ts tools/lint-studio.mjs tools/verify/workspace.mjs && node tools/lint-studio.mjs",
+    "lint": "eslint src vite.config.ts tools/lint-studio.mjs tools/verify/workspace.mjs tools/verify/mask-fixture.mjs tools/verify/ort-fixture.mjs && node tools/lint-studio.mjs",
     "test": "vitest run src",
-    "verify:ui": "node tools/verify/workspace.mjs"
+    "verify:ui": "node tools/verify/workspace.mjs",
+    "verify:fixture": "node tools/verify/mask-fixture.mjs",
+    "verify:controlled": "npm run verify:fixture && node tools/verify/workspace.mjs --controlled"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

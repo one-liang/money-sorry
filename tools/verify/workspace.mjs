@@ -1,12 +1,16 @@
 // 執行 npm run build 後，以實際 Pages 子路徑驗證。所有照片都在瀏覽器內現畫。
 import { chromium } from 'playwright'
+import { argv } from 'node:process'
+import { mockDetector } from './ort-fixture.mjs'
 import { preview } from 'vite'
 import { strict as assert } from 'node:assert'
 import { mkdirSync, readFileSync } from 'node:fs'
 
 const server = await preview({ base: '/money-sorry/', preview: { host: '127.0.0.1', port: 4137, strictPort: true } })
 const base = server.resolvedUrls.local[0]
-const out = 'tools/verify/out'
+const controlled = argv.includes('--controlled')
+console.log(controlled ? '受控 ORT 輸出，未執行 ONNX' : '本機 ONNX 模型')
+const out = controlled ? 'tools/verify/out/controlled' : 'tools/verify/out'
 mkdirSync(out, { recursive: true })
 const errors = []
 let browser
@@ -29,6 +33,7 @@ try {
     const checkWidth = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     const act = locator => mobile ? locator.tap() : locator.click()
     const el = s => page.locator(s)
+    if (controlled) await mockDetector(page, base)
     await page.goto(base + 'studio.html')
     await el('#drop').waitFor()
     await checkWidth()
@@ -61,7 +66,14 @@ try {
     await el('#go:enabled').waitFor()
     await checkWidth()
     if (mobile) await act(el('a[href="#side"]'))
-    await act(page.getByRole('button', { name: '下一張' }))
+    const next = page.getByRole('button', { name: '下一張' })
+    if (mobile) await act(next)
+    else {
+      await next.press('Enter')
+      assert.equal(await next.evaluate(button => document.activeElement === button), true)
+      assert.equal(await next.isDisabled(), true)
+      await page.keyboard.press('Enter')
+    }
     await el('#pname').getByText('第二張.png').waitFor()
     await act(el('#zin'))
     assert.equal(await el('#zlevel').innerText(), '125%')
@@ -92,6 +104,7 @@ try {
     assert.notEqual(await el('#detail').innerText(), size)
     assert.match(await el('#go').innerText(), /下載 1 張（1 張含遮罩）/)
     await act(el('#remove-mask'))
+    if (!mobile) assert.equal(await page.evaluate(() => document.activeElement.id), 'stage')
     assert.doesNotMatch(await el('#go').innerText(), /含遮罩/)
     await act(el('#add-mask'))
     await act(el('#mode-frame'))
@@ -112,8 +125,12 @@ try {
     }, [...bytes])
     assert.deepEqual(pixel, [1000, 1000, 0, 0, 0, 255])
     await act(el('#clear'))
+    await act(el('#clear-cancel'))
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'clear')
+    await act(el('#clear'))
     await act(el('#clear'))
     await el('#card-list').waitFor({ state: 'hidden' })
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'drop')
     await el('#picker').setInputFiles({ name: '壞檔.png', buffer: Buffer.from('bad'), mimeType: 'image/png' })
     await el('#list .bad').first().waitFor()
     assert.equal(await el('#go').isDisabled(), true)
@@ -122,6 +139,7 @@ try {
     console.log('✓', width, mobile ? '觸控' : '桌面鍵盤', '選檔、切換、縮放、取消勾選、手動遮罩、下載像素、清空與解碼失敗')
   }
   const page = await browser.newPage()
+  if (controlled) await mockDetector(page, base)
   for (const file of ['index.html', 'censor.html']) {
     const response = await page.goto(base + file)
     assert.equal(response.status(), 200)

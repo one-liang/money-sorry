@@ -1465,6 +1465,7 @@ window.startStudio = function (publish, position) {
     // 刪掉推算框之後不能讓它自己長回來，所以記一筆
     if (selectedBox.inferred) it.inferRejected = true;
     selectedBox = null;
+    if (document.activeElement === removeMask) stage.focus({ preventScroll: true });
     afterBoxEdit(it);
   }
 
@@ -2542,6 +2543,7 @@ window.startStudio = function (publish, position) {
     if (clearBtn.classList.contains('arm')) {
       disarmClear();
       clearAll();
+      drop.focus();
       return;
     }
     clearBtn.classList.add('arm');
@@ -2549,9 +2551,15 @@ window.startStudio = function (publish, position) {
     cancelBtn.hidden = false;
   });
 
-  cancelBtn.addEventListener('click', disarmClear);
+  cancelBtn.addEventListener('click', () => {
+    disarmClear();
+    clearBtn.focus();
+  });
   window.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape') disarmClear();
+    if (ev.key === 'Escape') {
+      if (document.activeElement === cancelBtn) clearBtn.focus();
+      disarmClear();
+    }
   });
 
 

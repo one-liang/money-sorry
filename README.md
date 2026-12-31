@@ -46,7 +46,8 @@ npm test
 npm run build          # 更新 studio-ui/，另產生完整 dist/
 npm ci --prefix tools/verify
 cd tools/verify && npx playwright install chromium-headless-shell && cd ../..
-npm run verify:ui      # 在 /money-sorry/ 子路徑驗證 dist，合成素材
+npm run verify:ui      # 在 /money-sorry/ 子路徑驗證 dist，合成圖與本機 ONNX
+npm run verify:controlled  # 另跑受控命中、零命中與操作流程，不執行 ONNX
 ```
 
 `src/` 是 Vue 3 與 TypeScript 介面原始碼。Tailwind CSS 只用於 Studio，按鈕採 [shadcn-vue Button](https://github.com/unovue/shadcn-vue/tree/dev/apps/v4/registry/new-york-v4/ui/button) 的本機原始碼和授權，透過 Reka UI 運作。影像、JAN、排序與檔案生命週期留在 `studio.html`。修改介面後須將重建的 `studio-ui/` 一起提交，讓根目錄靜態服務取得同一版。不要手改編譯檔。發行用的 `dist/` 收錄三頁、本機資源及 `.nojekyll`，不含 Worker 與測試相片。

@@ -121,10 +121,11 @@ function apply(key: Flag, on: boolean) {
       <div class="panel">
         <h2>預覽與調整
           <span class="fill"></span>
+          <!-- 到達首尾時保留鍵盤焦點，事件本身也必須拒絕越界。 -->
           <template v-if="state.length">
-            <Button size="icon" variant="ghost" aria-label="上一張" :disabled="index <= 0" @click="controller.step(-1)"><ChevronLeft /></Button>
+            <Button size="icon" variant="ghost" aria-label="上一張" :aria-disabled="index <= 0" @click="index > 0 && controller.step(-1)"><ChevronLeft /></Button>
             <span class="tabular-nums text-sm" aria-live="polite">{{ index + 1 }} / {{ state.length }}</span>
-            <Button size="icon" variant="ghost" aria-label="下一張" :disabled="index + 1 >= state.length" @click="controller.step(1)"><ChevronRight /></Button>
+            <Button size="icon" variant="ghost" aria-label="下一張" :aria-disabled="index + 1 >= state.length" @click="index + 1 < state.length && controller.step(1)"><ChevronRight /></Button>
           </template>
         </h2>
 

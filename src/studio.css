@@ -57,7 +57,9 @@ h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-s
 .empty strong { color: var(--ink); font-size: 1.0625rem; margin-top: 12px; }
 #stage .hint { overflow-wrap: anywhere; }
 #side h2 button { background: white; border: 1px solid var(--line); color: var(--ink); cursor: pointer; }
-#side h2 button:hover { background: #fff3d7; }
+#side h2 button[aria-disabled="true"] { cursor: default; opacity: .5; }
+#side h2 button[aria-disabled="true"]:focus-visible { opacity: 1; color: var(--muted); }
+#side h2 button[aria-disabled="false"]:hover { background: #fff3d7; }
 #side h2 button svg { width: 18px; height: 18px; }
 #go { border: 0; color: #37220a; height: auto; min-height: 48px; white-space: normal; line-height: 1.4; padding: 12px; }
 #go:disabled { color: var(--muted); background: #eeeae2; opacity: 1; }
