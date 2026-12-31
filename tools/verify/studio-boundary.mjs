@@ -3,6 +3,7 @@
 import { strict as assert } from 'node:assert'
 
 const assets = [
+  'studio-legacy.html', 'lib/studio-switch.js', 'lib/studio-switch.css',
   'studio.html', 'studio-ui/studio.js', 'studio-ui/studio.css', 'assets/frame.png',
   'lib/zip.js', 'lib/spec-ja.js', 'lib/amiami.js', 'vendor/ort.wasm.min.js',
   'vendor/ort-wasm-simd-threaded.mjs', 'vendor/ort-wasm-simd-threaded.wasm', 'models/320n.onnx',

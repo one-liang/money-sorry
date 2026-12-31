@@ -25,9 +25,11 @@
 
 留著另外兩頁的理由各有一個：`index.html` 是唯一能**雙擊就用、可以單獨寄給別人**的單一檔案；`censor.html` 是只想遮罩時比較單純的入口。
 
-需要 server 的兩頁沒辦法雙擊，是因為要載入一個 12MB 的偵測模型——瀏覽器在 `file://` 下把每個本機檔案當成獨立來源，會直接擋掉模型載入。`index.html` 完全不受影響，維持原本零依賴的性質。
+Studio 新舊版和遮罩頁沒辦法雙擊，是因為要載入一個 12MB 的偵測模型——瀏覽器在 `file://` 下把每個本機檔案當成獨立來源，會直接擋掉模型載入。`index.html` 完全不受影響，維持原本零依賴的性質。
 
-`index.html` 與 `censor.html` 上方有導覽列可以切到另外兩頁。`studio.html` 沒有——它是主力工作頁，來回切換不是它的日常。
+`index.html` 與 `censor.html` 上方有導覽列可以切到另外兩頁。Studio 頁首只提供版本切換。
+
+`studio.html` 預設使用新版。按「切換舊版」可到 `studio-legacy.html`，按「切換新版」即可返回。切換不會搬移照片、編輯內容或輸出命名。有工作時可以取消，請先下載再確認切換。瀏覽器返回、重新整理或關閉分頁的提示依瀏覽器而異，請勿依賴返回復原。新版顯示偏好會保留。
 
 **順序很重要：先遮罩，再套框。** 套框會把圖裁成 1000×1000，先套框的話遮罩座標就對不上了。這條只在**分兩頁做**的時候要自己記——`studio.html` 由程式保證順序，而且全程只做一次 JPEG 編碼（分兩頁會編兩次，多掉一輪畫質）。
 
@@ -49,10 +51,12 @@ cd tools/verify && npx playwright install chromium-headless-shell && cd ../..
 npm run verify:ui      # 在 /money-sorry/ 子路徑驗證 dist，合成圖與本機 ONNX
 npm run verify:controlled  # 另跑受控命中、零命中與操作流程，不執行 ONNX
 npm run verify:theme       # 四種寬度，明暗、偏好、原圖檢視與實際對比
+npm run verify:switch      # 新舊版雙向切換、取消保留工作及下載像素
+node tools/verify/studio-import.mjs --legacy  # 舊版 JAN 攔截測試
 npm run verify:privacy     # 本機合成圖及 ZIP、靜態資源界線與攔截器反向驗證
 ```
 
-`src/` 是 Vue 3 與 TypeScript 介面原始碼。Tailwind CSS 只用於 Studio，按鈕採 [shadcn-vue Button](https://github.com/unovue/shadcn-vue/tree/dev/apps/v4/registry/new-york-v4/ui/button) 的本機原始碼和授權，透過 Reka UI 運作。影像、JAN、排序與檔案生命週期留在 `studio.html`。修改介面後須將重建的 `studio-ui/` 一起提交，讓根目錄靜態服務取得同一版。不要手改編譯檔。發行用的 `dist/` 收錄三頁、本機資源及 `.nojekyll`，不含 Worker 與測試相片。
+`src/` 是 Vue 3 與 TypeScript 介面原始碼。Tailwind CSS 只用於 Studio，按鈕採 [shadcn-vue Button](https://github.com/unovue/shadcn-vue/tree/dev/apps/v4/registry/new-york-v4/ui/button) 的本機原始碼和授權，透過 Reka UI 運作。影像、JAN、排序與檔案生命週期留在 `studio.html`。修改介面後須將重建的 `studio-ui/` 一起提交，讓根目錄靜態服務取得同一版。不要手改編譯檔。發行用的 `dist/` 收錄四個 HTML 入口、本機資源及 `.nojekyll`，不含 Worker 與測試相片。
 
 ## 部署到 GitHub Pages
 

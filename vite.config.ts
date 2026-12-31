@@ -23,7 +23,7 @@ export default defineConfig({
         const file = 'studio-ui/studio.' + ext
         cpSync('dist/' + file, file)
       }
-      for (const path of ['.nojekyll', 'studio.html', 'index.html', 'censor.html', 'lib', 'assets', 'models', 'vendor'])
+      for (const path of ['.nojekyll', 'studio.html', 'studio-legacy.html', 'index.html', 'censor.html', 'lib', 'assets', 'models', 'vendor'])
         cpSync(path, 'dist/' + path, { recursive: true })
     },
   }],

@@ -46,6 +46,7 @@ function apply(key: Flag, on: boolean) {
       <Aperture class="brand" aria-hidden="true" />
       <h1>錢錢抱歉<span>STUDIO / 遮罩＋套框</span></h1>
       <span class="privacy ml-auto flex items-center gap-2"><ShieldCheck :size="18"/>照片只在本機處理</span>
+      <button id="switch-version" type="button" data-target="legacy">切換舊版</button>
       <ThemeSelect />
     </header>
   <div id="protocol-gate">

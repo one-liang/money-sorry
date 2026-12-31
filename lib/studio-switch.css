@@ -1,0 +1,56 @@
+#switch-version, #version-dialog button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  color: var(--brown);
+  background: var(--surface, white);
+  border: 1px solid var(--edge, #866641);
+  cursor: pointer;
+  white-space: nowrap;
+}
+#switch-version:hover, #version-dialog button:hover { text-decoration: underline; text-underline-offset: 4px; }
+#switch-version:focus-visible, #version-dialog button:focus-visible {
+  outline: 3px solid var(--focus, #0754a0);
+  outline-offset: 3px;
+}
+#version-dialog {
+  box-sizing: border-box;
+  width: min(420px, 92vw);
+  margin: auto;
+  border: 1px solid var(--edge, #866641);
+  border-radius: 16px;
+  padding: 22px;
+  color: var(--ink);
+  background: var(--surface, white);
+  font: 16px/1.65 system-ui, sans-serif;
+  box-shadow: 0 16px 48px #25170835;
+}
+#version-dialog::backdrop { background: #211507aa; }
+#version-dialog h2 { margin: 0; font-size: 1.2rem; }
+#version-dialog p { margin: 12px 0 22px; }
+#version-dialog div { display: flex; justify-content: end; gap: 12px; flex-wrap: wrap; }
+#version-dialog .leave { color: var(--on, white); background: var(--brown); border-color: var(--brown); }
+.legacy-title { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.legacy-title h1 { margin: 0; }
+@media (max-width: 960px) {
+  #app header #switch-version { margin-left: auto; }
+  #app header #theme { margin-left: 0; }
+}
+@media (max-width: 500px) {
+  #app header { gap: 6px; }
+  #app header h1 { font-size: 1rem; }
+  #app header h1 span { display: none; }
+  #app header .brand { width: 30px; height: 30px; padding: 4px; }
+  #app header #theme, #switch-version { padding-inline: 6px; font-size: 13px; }
+  .legacy-title h1 { font-size: 22px; }
+}
+@media (max-width: 360px) {
+  #app header .brand { display: none; }
+}
+/* 避開頁首的版本和主題控制，以及底部的手機跳轉列。 */
+@media (max-width: 960px) {
+  #app #model-bar { top: auto; bottom: calc(74px + env(safe-area-inset-bottom)); }
+}
+body > .wrap #drop { width: 100%; font: inherit; }
+body > .wrap #drop:focus-visible { outline: 3px solid #0754a0; outline-offset: 3px; }

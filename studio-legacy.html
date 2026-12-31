@@ -1,0 +1,3926 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>錢錢抱歉 · 遮罩＋套框（舊版）</title>
+<style>
+  :root {
+    --brown:  #6b3906;
+    --brown2: #8a4c0c;
+    --amber:  #f8b72a;
+    --amber2: #ffd166;
+    --cream:  #fdf6e8;
+    --ink:    #3d2205;
+    --muted:  #9a7f5c;
+    --line:   #e6d7bd;
+    --ok:     #2f7d4f;
+    --bad:    #b3402c;
+    --warn:   #a9701b;
+    /* 字級：三頁共用同一套級距，不要再出現一次性的數字 */
+    --fs-h1:    26px;
+    --fs-label: 13px;
+    --fs-lead:  13.5px;
+    --fs-body:  13px;
+    --fs-meta:  12px;
+    --fs-badge: 11.5px;
+    --fs-action: 15.5px;
+
+    --note:   #6b5433;
+
+    /* Lucide 圖示（https://lucide.dev/icons）。需要跟著文字變色的地方用 mask，
+       其餘直接內嵌 inline SVG（.ic），一律不使用外部請求。 */
+    --ic-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 64px;
+    background: var(--cream);
+    color: var(--ink);
+    font: 15px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  /* Lucide 圖示以 inline SVG 內嵌，跟著字色走 */
+  .ic {
+    width: 16px; height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: -3px;
+  }
+
+  header { margin-bottom: 28px; }
+  h1 {
+    margin: 0 0 6px;
+    font-size: var(--fs-h1);
+    letter-spacing: .02em;
+    color: var(--brown);
+  }
+  .sub { margin: 0; color: var(--muted); font-size: var(--fs-lead); }
+
+  /* minmax(0, …) 不是裝飾：`1fr` 等同 `minmax(auto, 1fr)`，而 auto 的下限是
+     內容的 min-content。清單裡的檔名籤是 nowrap 的，輸出命名一長（「用這個
+     命名」帶進來的商品名常有 40 字以上）就會把整條左欄的下限撐大，兩欄加起來
+     超過 .wrap 的寬度而爆版。改成 0 之後，軌道永遠只拿它該拿的那一份 */
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+  /* 清單一長，點最下面那張還得捲回最上面才看得到預覽。讓整個右欄跟著捲。
+     sticky 掛在**右欄本身**（grid item）而不是裡面的預覽面板：掛在內層面板
+     上的話，商品說明是它的靜態兄弟，會被這個定位元素蓋住。
+     grid item 的 sticky 包含區塊是「格線區域」＝整列的高度，所以不必也不能
+     把右欄拉伸（`.grid` 的 align-items: start 正是需要的）。
+     max-height 不能省：面板在 420px 欄寬下約 620px 高，1366×768 的筆電放不下，
+     沒有它「打包下載」會被切在視窗外。用 dvh 而非 vh——手機瀏覽器的網址列
+     會吃掉 vh 算進去的那一段。 */
+  @media (min-width: 961px) {
+    #side {
+      position: sticky;
+      top: 14px;
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+  }
+
+  .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  /* 一張卡＝一個功能群組。同一欄裡的卡片一律用這個間距，兩欄才會對得起來 */
+  .panel + .panel { margin-top: 18px; }
+  .panel h2 {
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--fs-label);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .panel h2 .fill { flex: 1; }
+
+  /* ---- 需要 server 的告示 ---- */
+  #protocol-gate {
+    display: none;
+    margin-bottom: 22px;
+    padding: 18px 20px;
+    border: 1px solid #e8c9b8;
+    border-left: 3px solid var(--bad);
+    border-radius: 0 12px 12px 0;
+    background: #fff6f2;
+  }
+  #protocol-gate.show { display: block; }
+  #protocol-gate strong { color: var(--bad); display: block; margin-bottom: 6px; font-size: var(--fs-action); }
+  #protocol-gate p { margin: 6px 0; font-size: var(--fs-body); color: var(--note); }
+  #protocol-gate code {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: var(--fs-body)/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--brown);
+  }
+
+  /* ---- 模型載入狀態：延遲載入，開了遮罩才出現 ----
+     這一條原本躺在版面流裡，第一次開遮罩才 display:none → flex，會把整個
+     .grid 往下推一整條的高度。改成 fixed 的浮動列：它本來就不參與版面流，
+     顯隱走 opacity/visibility 而不是 display，版面位移因此歸零。 */
+  #model-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    z-index: 60;
+    display: flex;
+    width: max-content;
+    max-width: min(520px, calc(100vw - 32px));
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--line);
+    font-size: var(--fs-body);
+    color: var(--muted);
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 10px 30px rgba(107, 57, 6, .18);
+    transform: translateX(-50%) translateY(12px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .18s, transform .18s, visibility .18s;
+  }
+  #model-bar.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+  }
+  @media (prefers-reduced-motion: reduce) { #model-bar { transition: none; } }
+  #model-bar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+  #model-bar.ready .dot { background: var(--ok); }
+  #model-bar.fail  .dot { background: var(--bad); }
+  #model-bar.fail  { color: var(--bad); }
+  #model-msg { flex: none; }
+  #model-progress {
+    flex: 1;
+    height: 6px;
+    min-width: 60px;
+    border-radius: 999px;
+    background: #f0e4cd;
+    overflow: hidden;
+    display: none;
+  }
+  #model-bar.loading #model-progress { display: block; }
+  #model-progress i {
+    display: block; height: 100%; width: 0;
+    border-radius: 999px; background: var(--amber);
+    transition: width .2s ease-out;
+  }
+  #model-pct { flex: none; font-variant-numeric: tabular-nums; color: var(--muted); display: none; }
+  #model-bar.loading #model-pct { display: block; }
+
+  /* ---- drop zone ---- */
+  #drop {
+    border: 2px dashed var(--line);
+    border-radius: 12px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: #fffdf8;
+  }
+  #drop:hover, #drop.hot { border-color: var(--amber); background: #fffaf0; }
+  #drop strong { display: block; font-size: var(--fs-action); color: var(--brown); margin-bottom: 4px; }
+  #drop small { color: var(--muted); font-size: var(--fs-meta); }
+  #drop.off { opacity: .45; cursor: not-allowed; }
+  #picker { display: none; }
+
+  /* ---- 清空：次要動作，刻意不與一鍵並排 ---- */
+  #clear {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    font: 600 var(--fs-meta)/1.5 inherit;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #clear .ic { width: 13px; height: 13px; vertical-align: 0; }
+  #clear:hover:not(:disabled) { color: var(--bad); border-color: #e8c9b8; background: #fff6f2; }
+  /* 圖示走 currentColor（見 .ic），所以這裡只改 color，別另外指定給 .ic——
+     一旦兩邊分開設，hover 換了底色而圖示沒跟著換，就會變成白底白線消失掉 */
+  #clear.arm,
+  #clear.arm:hover:not(:disabled) { color: #fff; border-color: var(--bad); }
+  #clear.arm { background: var(--bad); }
+  #clear.arm:hover:not(:disabled) { background: #99361f; }
+  #clear:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* 確認狀態沒有逾時，一定要有明確的退出路徑 */
+  #clear-cancel {
+    flex: none;
+    margin-left: 6px;
+    padding: 4px 11px;
+    font: 600 var(--fs-meta)/1.5 inherit;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #clear-cancel:hover { color: var(--brown); background: #fffaf0; }
+  #clear-cancel:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  #clear-cancel[hidden] { display: none; }
+
+  /* ---- 輸出命名 ---- */
+  /* 還沒選照片時，這幾塊都是空轉的控制項——連同它們所屬的整張卡一起藏起來，
+     讓選檔與匯入是唯一的兩個動作 */
+  #naming[hidden], #bulk[hidden], #clear[hidden],
+  #card-output[hidden], #card-list[hidden] { display: none; }
+
+  /* 同一張卡內，商品名稱與命名欄之間的距離；沒有商品名稱時它是第一個元素 */
+  #imp-name:not([hidden]) + #naming { margin-top: 14px; }
+  #naming label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+  #oname {
+    width: 100%;
+    padding: 9px 12px;
+    font: var(--fs-lead)/1.4 inherit;
+    color: var(--ink);
+    background: #fffdf8;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+  #oname:focus { outline: 2px solid var(--amber); outline-offset: -1px; border-color: var(--amber); }
+
+  /* ---- 從 JAN 匯入 ---- */
+  /* 卡片邊界已經在做分區，不再需要自己的 border-top ——留著會變成雙重分隔 */
+  .improw { display: flex; gap: 8px; }
+  #jan {
+    flex: 1; min-width: 0;
+    padding: 9px 12px;
+    font: var(--fs-lead)/1.4 inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    background: #fffdf8;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+  #jan:focus { outline: 2px solid var(--amber); outline-offset: -1px; border-color: var(--amber); }
+  /* 匯入區塊的兩顆按鈕（「匯入」與「用這個命名」）性質相同，共用同一套外觀。
+     原本各寫一份，藥丸形與圓角矩形並排看起來像兩種不同層級的控制項 */
+  .btn-amber {
+    flex: none;
+    padding: 9px 16px;
+    font: 600 var(--fs-body)/1.5 inherit;
+    color: var(--brown);
+    background: var(--amber2);
+    border: 1px solid var(--amber);
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .btn-amber:hover:not(:disabled) { filter: brightness(1.04); }
+  .btn-amber:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .btn-amber:disabled { opacity: .5; cursor: not-allowed; }
+
+  #imp-status { margin-top: 7px; }
+  #imp-msg { min-height: 17px; font: var(--fs-meta)/1.5 inherit; color: var(--muted); }
+  #imp-msg.err  { color: var(--bad); }
+  #imp-msg.done { color: var(--ok); font-weight: 600; }
+
+  /* 匯入的進度長在按鈕裡。獨立的進度條不管藏得多好，出現的那一刻都會把
+     底下的兩張卡一起往下頂；按鈕本來就佔著這個位置，忙不忙都一樣大。
+     這些規則一律掛在 #imp-go，別污染共用 .btn-amber 的另一顆 */
+  #imp-go {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    /* 「匯入」與「匯入中 ＋ spinner」的內容寬差了 64 vs 98px，沒有 min-width
+       的話旁邊 flex:1 的輸入框會在每次匯入時被擠窄一次——那也是位移。
+       這個值必須**大於忙碌時的內容寬**，兩種狀態才會一樣寬；留一點餘裕
+       給字體不同的機器。[13d] 有一條斷言在守這件事 */
+    min-width: 112px;
+  }
+  #imp-go .spin { display: none; flex: none; width: 13px; height: 13px; }
+  #imp-go.busy .spin {
+    display: block;
+    border: 2px solid rgba(107, 57, 6, .25);
+    border-top-color: var(--brown);
+    border-radius: 50%;
+    animation: imp-spin .7s linear infinite;
+  }
+  @keyframes imp-spin { to { transform: rotate(360deg); } }
+  /* 進度線壓在按鈕內緣底部，用 transform 成長不動 width */
+  #imp-go .ip {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: var(--brown2);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .25s ease-out;
+  }
+  /* 比例未知（請求送出去了，還不知道要多久）：來回掃，別假裝知道百分比 */
+  #imp-go.wait .ip { transition: none; animation: imp-sweep 1.2s ease-in-out infinite; }
+  @keyframes imp-sweep {
+    0%   { transform: translateX(-40%) scaleX(.4); }
+    100% { transform: translateX(140%) scaleX(.4); }
+  }
+  /* 忙碌不是停用——別讓整顆褪成半透明，那看起來像壞掉 */
+  #imp-go.busy:disabled { opacity: 1; cursor: progress; }
+  @media (prefers-reduced-motion: reduce) {
+    #imp-go.busy .spin { animation: none; }
+    #imp-go.wait .ip { animation: none; transform: scaleX(.4); }
+    #imp-go .ip { transition: none; }
+  }
+
+  /* 同一個 JAN 可能對應予約／再販／中古多筆。自動挑一筆的話，
+     使用者要到上架後才會發現拿錯商品——所以一律讓人選 */
+  #imp-picks { margin-top: 10px; display: grid; gap: 8px; }
+  #imp-picks[hidden], #imp-name[hidden], #import[hidden] { display: none; }
+  /* 候選卡叫 .cand 而不是 .pick：.pick 是清單列的核取方塊，全域寫死 20×20，
+     候選卡曾因同名被壓成 20px 寬——名稱消失、縮圖疊成一直排 */
+  .cand {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 11px;
+    width: 100%;
+    padding: 9px 10px 9px 9px;
+    text-align: left;
+    font: var(--fs-meta)/1.5 inherit;
+    color: var(--ink);
+    background: #fffdf8;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  .cand:hover { border-color: var(--amber); background: #fffaf0; }
+  .cand:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .cand img { width: 52px; height: 52px; object-fit: cover; background: #f6ecd9; border-radius: 7px; }
+  /* 名稱完整換行、不截斷：兩筆候選的差異常常就在被 … 吃掉的那一段 */
+  .cand .cn { display: block; font: 600 var(--fs-body)/1.45 inherit; overflow-wrap: anywhere; }
+  /* 只有這一筆才有的那段字。共同的前後綴一律不標——標了等於沒標 */
+  /* inline-block＋max-width：【…】整段受禁則保護、不肯斷行，窄欄（實測 400px）會溢出 9px；
+     改成自己的框，太窄時在框內換行 */
+  .cand .cn mark { display: inline-block; max-width: 100%; padding: 0 2px; color: var(--brown); background: #ffe7a3; border-radius: 3px; }
+  .cand .cm { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 4px; color: var(--muted); }
+  .cand .gc { font: var(--fs-badge)/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: -.01em; }
+  .cand .pr { color: var(--ink); font-weight: 600; }
+  .cand .pr small { margin-left: 3px; font-weight: 400; color: var(--muted); }
+  .cand .ptag {
+    padding: 0 7px;
+    font: 600 var(--fs-badge)/1.6 inherit;
+    font-style: normal;
+    color: var(--warn);
+    background: #fff6e2;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  /* 「這是可以按的」要看得出來——整張卡都能按，右側這顆只是把它說出來 */
+  .cand .go {
+    padding: 4px 10px;
+    font: 600 var(--fs-meta)/1.4 inherit;
+    color: var(--brown);
+    background: var(--amber2);
+    border: 1px solid var(--amber);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .cand-cancel {
+    justify-self: start;
+    padding: 2px 2px;
+    font: var(--fs-meta)/1.5 inherit;
+    color: var(--muted);
+    background: none;
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .cand-cancel:hover { color: var(--brown); }
+  .cand-cancel:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; border-radius: 4px; }
+
+  /* 光有一行商品名稱看不出那是什麼，所以補一行小標題 */
+  #imp-name .k {
+    margin-bottom: 5px;
+    font-size: var(--fs-meta);
+    letter-spacing: .04em;
+    color: var(--muted);
+  }
+  #imp-name .r { display: flex; align-items: center; gap: 8px; }
+  #imp-name .t {
+    flex: 1; min-width: 0;
+    font: var(--fs-body)/1.5 inherit;
+    color: var(--note);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* ---- 一鍵：toggle ＋ 計數 ----
+     原本是「標籤 ⟷ 大片留白 ⟷ 兩顆分段按鈕」的左右對峙，中間那段空白是
+     .count { flex: 1 } 撐出來的。改成 toggle 在左、文字在右，計數當成標籤的
+     說明文字排在下方——三列因此靠左收攏成一塊，不再有橫向的空洞。 */
+  /* 整批套用是「照片清單」卡裡的次級區塊，所以保留自己的小標題但不再畫線 */
+  #bulk { margin-bottom: 4px; }
+  .bulkhead {
+    margin-bottom: 9px;
+    font-size: var(--fs-meta);
+    letter-spacing: .04em;
+    color: var(--muted);
+  }
+  .brow { display: flex; align-items: center; gap: 12px; }
+  .brow + .brow { margin-top: 10px; }
+  .btxt { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+  /* min-width 不是裝飾：三個標籤現在剛好都四個字，靠自然寬度就對齊了，
+     但只要有一個改字數，三列的計數就會參差 */
+  .btxt .lbl { flex: none; min-width: 4.2em; font: 600 var(--fs-body)/1.4 inherit; color: var(--brown); }
+  /* 計數才是狀態的權威來源，等寬數字讓三列的分數上下對齊 */
+  .btxt .count {
+    font: var(--fs-meta)/1.5 inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .btxt .count b { color: var(--brown); font-weight: 700; }
+
+  /* role="checkbox" 而不是 switch：ARIA 不允許 switch 用 aria-checked="mixed"，
+     而「部分開啟」在這裡是常態。逐列的 .pick 也是 checkbox，兩者語意一致。 */
+  .tg {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    width: 40px;
+    height: 22px;
+    padding: 0;
+    background: #e6dac2;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .16s;
+  }
+  /* 視覺 40×22，命中區用 ::before 撐到 44×44，比照 .pick 與 .grip 的手法 */
+  .tg::before { content: ''; position: absolute; inset: -11px -2px; }
+  .tg i {
+    position: absolute;
+    left: 2px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(107, 57, 6, .28);
+    transition: transform .16s;
+  }
+  .tg[aria-checked="true"]  { background: var(--amber); }
+  .tg[aria-checked="true"] i { transform: translateX(18px); }
+  /* 部分開啟：圓鈕停在正中間，軌道用淺一階的琥珀——一眼能跟全開／全關區分 */
+  .tg[aria-checked="mixed"]  { background: var(--amber2); box-shadow: inset 0 0 0 1px var(--amber); }
+  .tg[aria-checked="mixed"] i { transform: translateX(9px); }
+  .tg:hover:not(:disabled) { filter: brightness(1.04); }
+  .tg:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
+  .tg:disabled { opacity: .4; cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) { .tg, .tg i { transition: none; } }
+
+  /* ---- file list ---- */
+  /* 沒指定欄的話這裡是一條「auto」的隱含軌道，也就是由內容決定寬度——
+     檔名籤一長，每一列就跟著超出面板。同 .grid 的理由，把下限釘回 0 */
+  #list {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  #list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fffdf8;
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  #list li:hover { border-color: var(--amber); background: #fffaf0; }
+  #list li.sel {
+    border-color: var(--amber);
+    background: #fff6e0;
+    box-shadow: inset 0 0 0 1px var(--amber);
+  }
+  #list li:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
+
+  /* 未勾選下載：整列退到背景，但檔名與縮圖仍要看得清楚——這不是「停用」，
+     是「這一批不帶它」，隨時會被勾回來。放在 .sel 之後，兩者特異度相同 */
+  #list li.off { background: #faf6ee; }
+  #list li.off.sel { background: #f7efe0; }
+  #list li.off:hover { background: #fdf8ef; }
+  #list li.off .thumb,
+  #list li.off .meta,
+  #list li.off .chips { opacity: .45; }
+
+  /* 拖曳中那一列浮起來，其餘用 FLIP 滑開，落點就是它現在停的位置 */
+  #list li.dragging {
+    position: relative;
+    z-index: 5;
+    border-color: var(--amber);
+    background: #fff;
+    box-shadow: 0 12px 26px rgba(107, 57, 6, .20), 0 2px 6px rgba(107, 57, 6, .10);
+    transition: none;
+  }
+  #list.sorting li { user-select: none; }
+  #list.sorting li:not(.dragging):hover { border-color: var(--line); background: #fffdf8; }
+
+  /* 序號與把手是兩件不同的東西：序號是唯讀讀數（決定 ZIP 內的編號），
+     把手才是控制項。合在同一個 <button> 裡會讓數字看起來可以按，
+     螢幕閱讀器也只念得到「拖曳排序」而吃掉數字。 */
+  /* 前導欄本身不上底色——共用底色會讓兩者又黏回一個區塊。
+     序號留在列的底色上（純文字），把手自己是一塊獨立的晶片。 */
+  .lead {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+  }
+
+  /* 「要不要下載」與「怎麼處理」是不同層級的決定，所以用核取方塊而不是
+     第三顆晶片——晶片是直欄排列，加第三顆會把每一列撐高約 29px。
+     這個位置也對：序號就是輸出順序，「會不會有序號」該緊鄰著它 */
+  .pick {
+    position: relative;
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px; height: 20px;
+    padding: 0;
+    background: #fffdf8;
+    border: 1.5px solid #d9c7a6;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  /* 視覺是 20×20，命中區用 ::before 撐到 44×44，比照 .grip 的手法 */
+  .pick::before { content: ''; position: absolute; inset: -12px; }
+  .pick .ic { width: 13px; height: 13px; stroke-width: 3.2; color: transparent; }
+  .pick.on { background: var(--amber); border-color: #d9970f; }
+  .pick.on .ic { color: var(--brown); }
+  .pick:hover:not(:disabled) { border-color: var(--amber); }
+  .pick:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
+  .pick:disabled { opacity: .3; cursor: not-allowed; }
+
+  /* 置中而不是靠右：三件東西的間距由 .lead 的 gap 決定，靠右會讓數字
+     在自己的 26px 裡偏向一側，看起來與把手的距離比與核取方塊的近 */
+  .ord {
+    flex: none;
+    width: 26px;
+    text-align: center;
+    font: 700 18px/1.1 inherit;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+    color: var(--brown);
+    cursor: default;
+  }
+  .ord.none { color: #bda98a; font-weight: 600; font-size: 15px; }
+
+  /* 與 .pick 同尺寸：兩者都是前導欄裡的控制項，大小不同會讀成不同層級 */
+  .grip {
+    position: relative;
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    /* 靜態就有底色：觸控裝置沒有 hover，把手必須在靜止時就看得出是控制項 */
+    background: #f2e9d8;
+    border: none;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
+    transition: background .12s;
+  }
+  /* 視覺是 20×20，命中區用 ::before 撐到 44×44，與 .pick 同一套手法。
+     touch-action: none 只留在這裡——整條前導欄都設的話，手機從清單
+     左緣往上滑會完全捲不動。 */
+  .grip::before { content: ''; position: absolute; inset: -12px; }
+  .grip:hover { background: var(--amber2); }
+  .grip:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  li.sel .grip { background: #f7e2b4; }
+  li.dragging .grip { cursor: grabbing; background: var(--amber); }
+  .grip .ic { width: 13px; height: 13px; color: #9c8258; stroke-width: 2.6; }
+  .grip:hover .ic, li.dragging .grip .ic { color: var(--brown); }
+
+  #list img.thumb {
+    width: 48px; height: 48px;
+    object-fit: cover;
+    border-radius: 7px;
+    background: var(--line);
+    flex: none;
+  }
+  #list .meta { min-width: 0; flex: 1; }
+  #list .name {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: var(--fs-lead);
+  }
+  #list .dim { color: var(--muted); font-size: var(--fs-meta); }
+  #list .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  #list .badge {
+    font-size: var(--fs-badge); padding: 2px 8px; border-radius: 999px;
+    background: #f2ead9; color: var(--muted); white-space: nowrap;
+  }
+  /* 檔名籤是唯一可能很長的那一個。min-width: 0 不能省——flex 項目的自動最小
+     尺寸是 min-content，光給 max-width 壓不住 nowrap 的文字。完整檔名掛在
+     title 上，截斷的是顯示不是資訊 */
+  #list .badge.file {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #list .badge.ok   { background: #e4f2e9; color: var(--ok); }
+  #list .badge.bad  { background: #f8e5e1; color: var(--bad); }
+  #list .badge.warn { background: #fdf0da; color: var(--warn); }
+
+  /* 開關晶片：亮＝開、暗＝關。純文字，不放 icon——兩個字已經說得比圖示清楚，
+     而在這個尺寸下的線稿圖示只是讓晶片變寬 */
+  .chips { flex: none; display: flex; flex-direction: column; gap: 4px; }
+  .chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 52px;
+    padding: 4px 12px;
+    font: 600 var(--fs-badge)/1.5 inherit;
+    color: #b6a389;
+    background: #f4eddf;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .chip:hover { border-color: var(--line); }
+  .chip:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .chip.on { color: var(--brown); background: var(--amber2); border-color: var(--amber); }
+  .chip.censor.on { color: #fff; background: #4a4a4a; border-color: #2e2e2e; }
+  .chip.fit.on { color: #fff; background: var(--brown2); border-color: var(--brown); }
+
+  /* ---- preview ---- */
+  #modes {
+    display: none;
+    gap: 2px;
+    margin-bottom: 10px;
+    padding: 3px;
+    background: #f6ecd9;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+  #modes.show { display: flex; }
+  #modes button {
+    flex: 1;
+    padding: 6px 10px;
+    font: 600 var(--fs-body)/1.4 inherit;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #modes button[aria-pressed="true"] {
+    color: var(--brown);
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(107, 57, 6, .12);
+  }
+
+  #stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: repeating-conic-gradient(#f4ecdd 0 25%, #fffdf8 0 50%) 50% / 22px 22px;
+    display: grid;
+    place-items: center;
+    touch-action: pan-y;
+  }
+  /* 游標與 touch-action 拆成兩個 class。合在一起的話，正方形照片在 100%
+     時兩軸的可平移餘裕都是 0，.movable 不成立，游標就停在預設的箭頭上——
+     但這個模式明明是可以拖的（一縮放就有餘裕）。抓手要看模式，不看餘裕。 */
+  #stage.movable { touch-action: none; }
+  #stage.framing #pview { cursor: grab; }
+  #stage.framing.grabbing #pview { cursor: grabbing; }
+  /* 編輯遮罩模式：手指歸編輯用，且游標是十字 */
+  #stage.censoring { touch-action: none; }
+  #stage.censoring #pview { cursor: crosshair; }
+
+  /* 三層：可平移縮放的照片 / 跟著照片走的遮罩 / 固定不動的外框 */
+  #pview {
+    position: absolute;
+    inset: 0;
+    display: none;
+    overflow: hidden;
+    background: #fff;
+    transition: opacity .12s;
+  }
+  #stage.has #pview { display: block; }
+  #stage.busy #pview { opacity: .35; }
+  #pphoto, #pboxes {
+    position: absolute;
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+  #pboxes { pointer-events: none; }
+  #pframe {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    transition: opacity .12s;
+  }
+  /* 編輯遮罩時外框淡出——它擋住的正是要確認的區域 */
+  #stage.censoring #pframe { opacity: .12; }
+  #stage.noframe #pframe { display: none; }
+  /* 沒套框的完整顯示輸出是透明 PNG：拿掉白底，讓舞台的棋盤格透出來 */
+  #stage.clear #pview { background: transparent; }
+
+  /* 編輯遮罩時標出哪些區域會被套框裁掉 */
+  #cropline {
+    position: absolute;
+    display: none;
+    border: 2px dashed var(--amber);
+    box-shadow: 0 0 0 9999px rgba(61, 34, 5, .28);
+    pointer-events: none;
+  }
+  #stage.censoring.willcrop #cropline { display: block; }
+
+  #stage .hint { color: var(--muted); font-size: var(--fs-body); text-align: center; padding: 0 24px; }
+  #stage.has .hint { display: none; }
+
+  /* 沒勾選下載時，整張照片退到背景並掛上標籤。這件事必須在照片本身上說——
+     有人會在一張根本不會輸出的圖上花十分鐘調構圖與遮罩 */
+  #stage.unpicked #pview { opacity: .45; filter: grayscale(.35); }
+  #offtag {
+    position: absolute;
+    top: 10px; left: 10px;
+    z-index: 3;
+    padding: 4px 11px;
+    font: 600 var(--fs-badge)/1.5 inherit;
+    color: var(--brown);
+    background: rgba(255, 253, 248, .94);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow: 0 2px 10px rgba(107, 57, 6, .16);
+  }
+  #offtag[hidden] { display: none; }
+
+  /* 浮在照片右下角而不是自己佔一行——那一行原本要跟檔名搶寬度，
+     而檔名現在是圖說，該獨佔一整行並置中 */
+  #zoombar {
+    position: absolute;
+    right: 10px; bottom: 10px;
+    z-index: 3;
+    display: none;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    background: rgba(255, 253, 248, .94);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    box-shadow: 0 2px 10px rgba(107, 57, 6, .16);
+  }
+  #zoombar.show { display: flex; }
+  #zoombar .zb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px; height: 26px;
+    padding: 0;
+    font: 600 15px/1 inherit;
+    color: var(--brown);
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #zoombar .zb .ic { width: 15px; height: 15px; vertical-align: 0; }
+  #zoombar .zb:hover:not(:disabled) { background: #fff2d8; }
+  #zoombar .zb:disabled { color: #cbbb9c; cursor: not-allowed; }
+  #zoombar .zb:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  #zoombar .lvl {
+    width: auto; min-width: 48px;
+    font: 600 var(--fs-meta)/1 inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  /* 舞台與檔名是一組 figure／figcaption：檔名在說明上面那張圖是誰 */
+  #fig { margin: 0; }
+  #pname {
+    margin-top: 9px;
+    min-height: 18px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+    text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  /* 中性的讀數：幾個遮罩、遮蓋多少。警示不放這裡 */
+  #detail {
+    margin-top: 4px;
+    min-height: 17px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* 警示自己一條，有底色有圖示。原本它跟遮罩統計共用同一種淡色小字，
+     「未偵測到任何部位」跟「3 個遮罩」長得一樣，等於沒有警示 */
+  #alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 9px 13px;
+    border-radius: 9px;
+    font: 600 var(--fs-body)/1.6 inherit;
+    color: var(--warn);
+    background: #fdf0da;
+    border: 1px solid #f1d9a8;
+  }
+  #alert .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; stroke-width: 2.2; }
+  #alert.bad { color: var(--bad); background: #f8e5e1; border-color: #eec7bf; }
+  #alert[hidden] { display: none; }
+
+  #go {
+    margin-top: 16px;
+    width: 100%;
+    padding: 14px 18px;
+    font: 600 var(--fs-action)/1 inherit;
+    color: var(--brown);
+    background: var(--amber);
+    border: none;
+    border-bottom: 3px solid #d9970f;
+    border-radius: 11px;
+    cursor: pointer;
+    transition: filter .12s, transform .06s;
+  }
+  #go:hover:not(:disabled) { filter: brightness(1.05); }
+  #go:active:not(:disabled) { transform: translateY(1px); border-bottom-width: 2px; }
+  #go:disabled { background: #ece2cf; color: #b6a389; border-bottom-color: #ddd0b8; cursor: not-allowed; }
+
+  #statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    min-height: 20px;
+    font-size: var(--fs-body);
+    color: var(--muted);
+    text-align: center;
+  }
+  #status.done { color: var(--ok); font-weight: 600; }
+  #status.err  { color: var(--bad); }
+
+  /* 復原只掛在「遮罩全關」上——那是四顆一鍵裡唯一可能造成漏遮的 */
+  #undo {
+    flex: none;
+    padding: 3px 11px;
+    font: 600 var(--fs-meta)/1.5 inherit;
+    color: var(--brown);
+    background: var(--amber2);
+    border: 1px solid var(--amber);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #undo:hover { filter: brightness(1.04); }
+  #undo:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  #undo[hidden] { display: none; }
+
+  /* ---- 商品說明（可複製的面板） ---- */
+  #expanel[hidden] { display: none; }
+  /* 面板不放標題——商品名稱在左欄的輸出命名卡上，這裡重複一次只是佔位。
+     剩下的「複製全部」靠右，維持與其他面板一致的動作位置 */
+  #expanel .exphead { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+  #exp-copy {
+    flex: none;
+    padding: 4px 11px;
+    font: 600 var(--fs-meta)/1.5 inherit;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #exp-copy:hover { color: var(--brown); border-color: var(--amber); }
+  #exp-copy:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  /* 多商品時區塊之間唯一的界線——面板已經不放商品名稱了 */
+  .exp-item + .exp-item { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  /* 段落標題與內文只差 0.5px 的話等於沒差。改用藥丸標籤，配色沿用清單的
+     .badge.warn，不發明新顏色 */
+  .exp-h {
+    display: inline-block;
+    margin-bottom: 4px;
+    padding: 2px 9px;
+    font: 600 var(--fs-badge)/1.6 inherit;
+    color: var(--warn);
+    background: #fdf0da;
+    border-radius: 999px;
+  }
+  /* 日文原樣保留，換行來自頁面原本的逐行（markdown 的行尾硬換行）——所以要 pre-wrap */
+  .exp-b {
+    margin: 2px 0 0;
+    font: var(--fs-body)/1.75 inherit;
+    color: var(--note);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .exp-none { font: var(--fs-body)/1.6 inherit; color: var(--bad); }
+  /* 規格來自備援站時的警示；與 .exp-none 同一個「要注意」的顏色，不發明新顏色 */
+  .exp-src { margin-bottom: 6px; font: 600 var(--fs-meta)/1.5 inherit; color: var(--bad); }
+  /* 對照表對不上、保留英文的行。底色沿用 .badge.warn，不發明新顏色；只在畫面上，複製出去是純文字 */
+  .exp-en { background: #fdf0da; color: var(--warn); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  /* 英文原文供對照，預設收合，不進「複製全部」 */
+  .exp-orig { margin-top: 8px; }
+  .exp-orig summary { font: 600 var(--fs-meta)/1.5 inherit; color: var(--muted); cursor: pointer; }
+  .exp-orig summary:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .exp-orig .exp-b { color: var(--muted); }
+
+  .notes { margin: 22px 0 0; border-left: 3px solid var(--amber); background: #fffaf0; border-radius: 0 10px 10px 0; }
+  .notes > summary {
+    padding: 11px 18px;
+    cursor: pointer;
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: .08em;
+    color: var(--muted);
+    list-style: none;
+  }
+  .notes > summary::-webkit-details-marker { display: none; }
+  .notes > summary::before {
+    content: '';
+    display: inline-block;
+    width: 14px; height: 14px;
+    margin-right: 7px;
+    vertical-align: -2px;
+    background: currentColor;
+    -webkit-mask: var(--ic-chevron) center / 14px no-repeat;
+    mask: var(--ic-chevron) center / 14px no-repeat;
+    transition: transform .18s cubic-bezier(.2,.8,.2,1);
+  }
+  .notes[open] > summary::before { transform: rotate(90deg); }
+  .notes > summary:hover { color: var(--brown); }
+  .notes ul { margin: 0; padding: 0 18px 14px 36px; }
+  .notes li { font-size: var(--fs-body); color: var(--note); margin: 3px 0; }
+  .notes table { margin: 4px 18px 14px 36px; border-collapse: collapse; font-size: var(--fs-body); color: var(--note); }
+  .notes th, .notes td { padding: 4px 12px 4px 0; text-align: left; }
+  .notes th { color: var(--muted); font-weight: 600; }
+</style>
+<link rel="stylesheet" href="./lib/studio-switch.css">
+<script defer src="./lib/studio-switch.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="legacy-title">
+      <h1>遮罩＋套框</h1>
+      <button id="switch-version" type="button" data-target="new">切換新版</button>
+    </div>
+    <p class="sub">一次選好照片，逐張決定要不要遮、要不要套框，一次打包下載。</p>
+  </header>
+
+  <div id="protocol-gate">
+    <strong>這個頁面沒辦法用雙擊開啟</strong>
+    <p>偵測模型有 12MB，瀏覽器在 <code>file://</code> 下會把每個本機檔案當成獨立來源，擋掉模型與外框的載入。請改用本機 server：</p>
+    <p>在專案資料夾執行 <code>serve.cmd</code>，或手動跑 <code>npx serve .</code>，然後開 <code>http://localhost:3000/studio.html</code>。</p>
+    <p style="color:var(--muted)">只想套框而且不想開 server 的話，<code>index.html</code> 仍然可以直接雙擊使用。</p>
+  </div>
+
+  <div id="model-bar">
+    <span class="dot"></span>
+    <span id="model-msg">正在載入偵測模型…</span>
+    <span id="model-progress"><i></i></span>
+    <span id="model-pct"></span>
+  </div>
+
+  <div class="grid">
+
+    <!-- 左欄一張卡＝一個功能群組。原本五個群組擠在同一張大卡裡，分隔線
+         時有時無，看起來是混在一起的一片 -->
+    <div id="main">
+
+      <div class="panel">
+        <h2>選擇照片</h2>
+        <button id="drop" type="button">
+          <strong>點此選擇照片，或直接拖進來</strong>
+          <small>可一次選多張 · 會加在清單後面 · 支援 JPG / PNG / WebP</small>
+        </button>
+        <input id="picker" type="file" accept="image/*" multiple>
+      </div>
+
+      <!-- 匯入不是另一條入列路徑：拿到的圖片包成 File 之後走的是跟選檔
+           完全相同的 accept()，所以一鍵套框、一鍵遮罩、排序、命名、序號
+           全部原樣適用，不需要為網路來源多開任何分支 -->
+      <div class="panel" id="import">
+        <h2>從 JANコード 匯入 amiami 商品</h2>
+        <div class="improw">
+          <input id="jan" type="text" inputmode="numeric" placeholder="例如 4570232591424"
+                 autocomplete="off" spellcheck="false" aria-label="JANコード">
+          <!-- 進度長在按鈕上：按鈕的位置與尺寸本來就固定，忙不忙都不會推到
+               任何東西。獨立的進度條不管藏得多好，出現的那一刻都會把下面頂開 -->
+          <button type="button" id="imp-go" class="btn-amber">
+            <span class="spin" aria-hidden="true"></span>
+            <span class="t">匯入</span>
+            <i class="ip" aria-hidden="true"></i>
+          </button>
+        </div>
+        <!-- 這一行本來就預留了高度，寫什麼都不位移 -->
+        <div id="imp-status" aria-live="polite">
+          <div id="imp-msg"></div>
+        </div>
+        <div id="imp-picks" hidden></div>
+      </div>
+
+      <!-- 匯入到的商品名稱放在這裡而不是匯入區：「用這個命名」寫的就是正
+           下方那個 #oname，因果因此在畫面上看得見 -->
+      <div class="panel" id="card-output" hidden>
+        <h2>輸出設定</h2>
+        <div id="imp-name" hidden>
+          <div class="k">匯入的商品名稱</div>
+          <div class="r">
+            <span class="t"></span>
+            <button type="button" id="use-name" class="btn-amber">用這個命名</button>
+          </div>
+        </div>
+        <div id="naming">
+          <label for="oname">輸出命名（留白就沿用原檔名）</label>
+          <input id="oname" type="text" placeholder="例如：錢錢抱歉" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+
+      <!-- 清空歸在這張卡的標題列：它清掉的就是這張卡的內容 -->
+      <div class="panel" id="card-list" hidden>
+        <h2><span>照片清單</span><span class="fill"></span>
+          <button type="button" id="clear" disabled>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span id="clear-text">清空</span>
+          </button>
+          <button type="button" id="clear-cancel" hidden>取消</button>
+        </h2>
+
+        <!-- 計數是狀態的權威來源；點亮的那一段只是視覺冗餘。
+             aria-live 讓一鍵、逐張晶片、追加檔案造成的變動都會被念出來。 -->
+        <div id="bulk" aria-live="polite">
+          <div class="bulkhead">整批套用</div>
+
+          <!-- 下載排在最前面：它是前置決定（要不要帶這張），另外兩個是
+               「怎麼處理」。分母刻意固定為所有能處理的照片，不跟著勾選縮。
+               計數排在標籤下方當說明，三列因此靠左收成一塊，中間不留空洞 -->
+          <div class="brow">
+            <button type="button" class="tg" id="bulk-pick" role="checkbox"
+                    aria-checked="false" aria-labelledby="lbl-pick" disabled><i></i></button>
+            <span class="btxt">
+              <span class="lbl" id="lbl-pick">全部下載</span>
+              <span class="count" id="pick-count">—</span>
+            </span>
+          </div>
+
+          <div class="brow">
+            <button type="button" class="tg" id="bulk-frame" role="checkbox"
+                    aria-checked="false" aria-labelledby="lbl-frame" disabled><i></i></button>
+            <span class="btxt">
+              <span class="lbl" id="lbl-frame">全部套框</span>
+              <span class="count" id="frame-count">—</span>
+            </span>
+          </div>
+
+          <div class="brow">
+            <button type="button" class="tg" id="bulk-censor" role="checkbox"
+                    aria-checked="false" aria-labelledby="lbl-censor" disabled><i></i></button>
+            <span class="btxt">
+              <span class="lbl" id="lbl-censor">全部遮罩</span>
+              <span class="count" id="censor-count">—</span>
+            </span>
+          </div>
+
+          <!-- 完整顯示：整張照片不裁切、補成正方形，直圖左右、橫圖上下空出來。
+               有套框時空白是白底，沒套框時是透明（輸出 PNG） -->
+          <div class="brow">
+            <button type="button" class="tg" id="bulk-fit" role="checkbox"
+                    aria-checked="false" aria-labelledby="lbl-fit" disabled><i></i></button>
+            <span class="btxt">
+              <span class="lbl" id="lbl-fit">完整顯示</span>
+              <span class="count" id="fit-count">—</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 每個 li 都是 role="option"，容器沒有 listbox 的話那是孤兒角色 -->
+        <ul id="list" role="listbox" aria-label="照片清單"></ul>
+      </div>
+
+    </div>
+
+    <!-- id 是給 sticky 用的：整個右欄要在左邊長清單捲動時留在視野裡 -->
+    <div id="side">
+      <div class="panel">
+        <h2>預覽與調整</h2>
+
+        <div id="modes">
+          <button type="button" id="mode-censor" aria-pressed="true">編輯遮罩</button>
+          <button type="button" id="mode-frame" aria-pressed="false">調整構圖</button>
+        </div>
+
+        <!-- 舞台與檔名是一組 figure／figcaption。縮放列浮在照片右下角，
+             不再跟檔名搶同一行——檔名要獨佔一行置中才讀得出是圖說 -->
+        <figure id="fig">
+          <div id="stage">
+            <div id="pview">
+              <!-- 初始給 1x1 透明 GIF：空 src 會讓瀏覽器嘗試載入頁面自身 -->
+              <img id="pphoto" alt="商品照" draggable="false" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+              <canvas id="pboxes"></canvas>
+              <img id="pframe" alt="外框" draggable="false" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+              <div id="cropline"></div>
+            </div>
+            <div class="hint">尚未選擇照片</div>
+            <span id="offtag" hidden>不下載</span>
+            <div id="zoombar">
+              <button type="button" class="zb" id="zout" title="縮小照片" aria-label="縮小照片"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></svg></button>
+              <button type="button" class="zb lvl" id="zlevel" title="回到自動裁切" aria-label="回到自動裁切">100%</button>
+              <button type="button" class="zb" id="zin" title="放大照片" aria-label="放大照片"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></svg></button>
+            </div>
+          </div>
+          <figcaption id="pname"></figcaption>
+        </figure>
+
+        <!-- 中性讀數（幾個遮罩、遮蓋多少）留在 #detail；需要人動手的警示
+             另外走 #alert，兩者用不同強度說話 -->
+        <div id="detail"></div>
+        <div id="alert" hidden></div>
+
+        <button id="go" disabled>選擇照片</button>
+        <!-- aria-live：漏遮警告、失敗訊息與復原提示都走這裡，不能只有視覺 -->
+        <div id="statusbar" aria-live="polite">
+          <span id="status"></span>
+          <button type="button" id="undo" hidden>復原</button>
+        </div>
+      </div>
+
+      <!-- 匯入來的規格，唯一的落點：看得到、複製得走。不進 ZIP -->
+      <div class="panel" id="expanel" hidden>
+        <div class="exphead">
+          <button type="button" id="exp-copy">複製全部</button>
+        </div>
+        <div id="exp-body"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <details class="notes">
+    <summary>使用說明與注意事項</summary>
+
+    <ul>
+      <li>每張照片有<b>套框</b>與<b>遮罩</b>兩個開關，可以逐張決定。四種組合的輸出：</li>
+    </ul>
+    <table>
+      <tr><th>套框</th><th>遮罩</th><th>輸出</th></tr>
+      <tr><td>關</td><td>關</td><td>原始檔案原樣轉存，副檔名跟著原圖（不重新編碼）</td></tr>
+      <tr><td>關</td><td>開</td><td>原尺寸 ＋ 黑色遮罩</td></tr>
+      <tr><td>開</td><td>關</td><td>1000×1000 ＋ 外框</td></tr>
+      <tr><td>開</td><td>開</td><td>1000×1000 ＋ 黑色遮罩 ＋ 外框</td></tr>
+    </table>
+
+    <ul>
+      <li>兩個都開時，預覽有<b>兩個模式</b>：「編輯遮罩」看完整原圖，「調整構圖」看實際輸出。遮罩一定要在<b>完整原圖</b>下確認——只在裁切後的畫面裡看過就把構圖拉遠，原本在畫面外沒遮到的部位會跑進輸出。</li>
+      <li><b>編輯遮罩</b>模式：在圖上<b>拖曳</b>新增遮罩 · <b>點方塊</b>選取後可拖動 · <b>拉邊角的白點</b>調整大小 · 選取後按 <kbd>Delete</kbd> 刪除。虛線黃框是<b>推算</b>的遮罩，位置不對就刪掉。畫面外的暗區<b>會被套框裁掉</b>，但落在那裡的部位仍要遮——構圖隨時可能再拉遠。</li>
+      <li><b>調整構圖</b>模式：<b>外框固定不動</b>，拖曳框裡的照片調位置 · <b>滾輪／捏合</b>縮放 · <b>雙擊</b>回到自動裁切。這個模式看到的就是輸出，而遮罩在這裡是<b>唯讀</b>的，要改請切回「編輯遮罩」。</li>
+      <li>一鍵區的<b>計數就是目前狀態</b>：全部開時開關為開啟、全部關時為關閉、混合時圓鈕停在中間。按下去一律是「全部開啟」，只有在已經全部開啟時才會變成「全部關閉」。「含遮罩」只算<b>真的會畫上遮罩</b>的——開了開關卻一個部位都沒抓到的那張不算，該列會標上紅色的<b>「未偵測」</b>，預覽區也會出示警示。</li>
+      <li>要留意<b>「全部遮罩」的關閉</b>——它一次撤掉整批的遮罩。按下後狀態列會出現<b>「復原」</b>，復原只是把開關寫回去，已偵測的框都還在，不會重跑偵測。<b>下載按鈕也一直寫著含遮罩的張數</b>，按下之前請看一眼。</li>
+      <li><b>輸出命名</b>留白就沿用原檔名；填了之後 ZIP、資料夾與每個檔案都用這個名字，檔案依清單順序編號。ZIP 一律開一層資料夾。</li>
+      <li>每一列最左邊的<b>核取方塊</b>決定這張要不要下載，預設全部都要。取消的那些會淡化、序號變成「–」，也<b>不佔序號</b>——其餘的會連號重排。選到一張沒勾的，預覽區的照片會整張淡化並掛上「不下載」。一鍵區的「全部下載」可以一次全選或全不選。</li>
+      <li>一鍵區的<b>分母固定是「所有能處理的照片」</b>，不會跟著勾選縮。所以你可以先把套框、遮罩整批調好，再回頭決定這次要帶哪幾張；<b>下載按鈕上的張數</b>才是實際會輸出的數量。</li>
+      <li>核取方塊右邊的<b>六點把手</b>可以上下拖曳排序，把手聚焦後按 <kbd>↑</kbd><kbd>↓</kbd> 也能移動；再右邊的<b>數字就是輸出順序</b>，會即時跟著跳。</li>
+      <li>再次選檔是<b>加在後面</b>，不會清掉已經調好的東西。要重來請用右上角的「清空」——它會先要你確認，不會自己逾時，按 <kbd>Esc</kbd> 或「取消」都能退出。</li>
+      <li>本工具遮的是<b>解剖部位</b>，不判斷「這張圖違不違規」，也不保證通過任何平台的審核。</li>
+      <li>胸部偵測相當穩定，<b>私處是最弱的一環</b>（實測召回約一半），請務必逐張確認。</li>
+      <li>左邊可以貼 <b>JANコード</b> 從 amiami 匯入商品圖與說明。匯入會經過 <code>r.jina.ai</code>、<code>images.weserv.nl</code> 與本站的查詢服務（Cloudflare）——<b>送出的只有這個 JAN 與 amiami 的公開網址，你自己的照片不會被送出</b>。amiami 的圖片不發 CORS 標頭也擋一般請求，不經代理就拿不到位元組，畫到畫布上還會讓輸出直接失敗。</li>
+      <li><b>預設查 amiami.jp，取不到或查無時依序改試 amiami.com 英文站、中文站</b>（商品代碼三站共用；只在 amiami.com 上架的商品也找得到）。就算是在備援站搜到的，擷取商品頁時仍會先回 amiami.jp 拿日文原文規格。規格只能從備援站取得時（英文），以<b>內建用語對照表</b>逐行轉成 amiami.jp 的寫法並標明來源；<b>對不上的行保留英文、以底色標出</b>，不做機器翻譯——錯的日文貼上架比英文更糟。英文原文可展開對照。</li>
+      <li><b>失敗訊息會寫明是哪一站、哪一步</b>。遇到 amiami 的 Cloudflare 驗證頁會短暫重抓一次，仍不行就換站；三站都不行時會逐站列出原因。代理服務本身限流時直接停止、不換站——換站也是打同一個代理。</li>
+      <li>查 amiami.com 的次數有上限，太頻繁或當天用完時會<b>寫明多久後再試</b>；若訊息請你通知網站管理者，把整句話傳過去就好。</li>
+      <li>匯入到的<b>商品說明</b>會顯示在右欄，只取商品頁的<b>製品仕様</b>那一段（解説不取），可以「複製全部」。來自 amiami.jp 的文字是<b>原樣日文</b>，不改動；它只出現在畫面上，<b>不會被打包進 ZIP</b>。</li>
+      <li>照片全程在瀏覽器內處理，<b>你的照片不會上傳到任何地方</b>；只有 JAN 匯入會對外發出請求，而且送出的不含任何照片。完全不用匯入的話，全程不會有任何對外連線。</li>
+      <li>iPhone 的 HEIC 檔請用 <b>Safari</b> 開啟本頁，Chrome 無法解碼。</li>
+    </ul>
+  </details>
+
+</div>
+
+<script src="./lib/zip.js"></script>
+<script src="./lib/spec-ja.js"></script>
+<script src="./lib/amiami.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // ==========================================================================
+  // 這一頁是 index.html（套框）與 censor.html（遮罩）的整合版。
+  //
+  // 兩者的耦合點只有一條：遮罩座標在**原圖**空間，套框把圖裁縮成 1000×1000。
+  // 所以順序必須先遮後套——在這裡由 compose() 的繪製順序保證，不再靠人記。
+  //
+  // 既有兩頁都原封不動保留。本頁只在 lib/ 這一層與 censor.html 共用實作；
+  // index.html 刻意不共用，它必須維持雙擊即用、可以單獨寄給別人的性質。
+  // ==========================================================================
+
+  const SIZE     = 1000;              // 套框輸出邊長
+  const QUALITY  = 0.92;
+  const SUFFIX   = '-money-sorry';    // 未命名時的統一後綴（三種處理過的組合共用）
+  const FRAME_SRC = './assets/frame.png';
+
+  const { makeZip, dedupe, download } = MS;
+
+  const picker   = document.getElementById('picker');
+  const drop     = document.getElementById('drop');
+  const list     = document.getElementById('list');
+  const clearBtn = document.getElementById('clear');
+  const oname    = document.getElementById('oname');
+  const clearText= document.getElementById('clear-text');
+  const cancelBtn= document.getElementById('clear-cancel');
+  // 一個旗標一顆 toggle。三態（全開／全關／混合）寫在 aria-checked 上，
+  // 按下去讀的也是它——狀態沒有第二份副本
+  const bulkBtns = {
+    pickOn:   document.getElementById('bulk-pick'),
+    frameOn:  document.getElementById('bulk-frame'),
+    censorOn: document.getElementById('bulk-censor'),
+    fitOn:    document.getElementById('bulk-fit'),
+  };
+  const bulkCount = {
+    pickOn:   document.getElementById('pick-count'),
+    frameOn:  document.getElementById('frame-count'),
+    censorOn: document.getElementById('censor-count'),
+    fitOn:    document.getElementById('fit-count'),
+  };
+  const namingEl  = document.getElementById('naming');
+  const cardOutput= document.getElementById('card-output');
+  const cardList  = document.getElementById('card-list');
+  const bulkEl   = document.getElementById('bulk');
+  const undoBtn  = document.getElementById('undo');
+  const janEl       = document.getElementById('jan');
+  const impGo       = document.getElementById('imp-go');
+  const impGoLabel  = impGo.querySelector('.t');
+  const impGoBar    = impGo.querySelector('.ip');
+  const impMsgEl    = document.getElementById('imp-msg');
+  const picksEl     = document.getElementById('imp-picks');
+  const impNameEl   = document.getElementById('imp-name');
+  const useNameBtn  = document.getElementById('use-name');
+  const expanel     = document.getElementById('expanel');
+  const expBody     = document.getElementById('exp-body');
+  const expCopy     = document.getElementById('exp-copy');
+  const modes    = document.getElementById('modes');
+  const modeC    = document.getElementById('mode-censor');
+  const modeF    = document.getElementById('mode-frame');
+  const stage    = document.getElementById('stage');
+  const pview    = document.getElementById('pview');
+  const pphoto   = document.getElementById('pphoto');
+  const pboxes   = document.getElementById('pboxes');
+  const pframe   = document.getElementById('pframe');
+  const cropline = document.getElementById('cropline');
+  const hint     = stage.querySelector('.hint');
+  const pname    = document.getElementById('pname');
+  const detail   = document.getElementById('detail');
+  const alertEl  = document.getElementById('alert');
+  const offtag   = document.getElementById('offtag');
+  const zoombar  = document.getElementById('zoombar');
+  const zin      = document.getElementById('zin');
+  const zout     = document.getElementById('zout');
+  const zlevel   = document.getElementById('zlevel');
+  const go       = document.getElementById('go');
+  const statusEl = document.getElementById('status');
+  const gate     = document.getElementById('protocol-gate');
+  const modelBar = document.getElementById('model-bar');
+  const modelMsg = document.getElementById('model-msg');
+  const modelPct = document.getElementById('model-pct');
+  const modelBarI= document.querySelector('#model-progress i');
+  const bctx     = pboxes.getContext('2d');
+
+  /**
+   * @typedef {Object} Item
+   * @property {File} file
+   * @property {string} thumbUrl
+   * @property {boolean} pickOn                        要不要下載；預設要
+   * @property {boolean} frameOn                       套框開關；預設開
+   * @property {boolean} fitOn                         完整顯示（contain 留白）；預設關＝原本的 cover 裁切
+   * @property {boolean} censorOn                      遮罩開關；預設關（模型延遲載入）
+   * @property {'pending'|'ready'|'error'} status      解碼狀態
+   * @property {string} error
+   * @property {?{w:number,h:number,content:Object}} measure
+   * @property {{z:number,dx:number,dy:number}} adjust 構圖調整；1/0/0 ＝ 自動裁切
+   * @property {boolean} moved
+   * @property {Array} boxes                           遮罩框，原圖座標
+   * @property {'idle'|'busy'|'done'|'error'} detect
+   * @property {number} areaPct
+   * @property {boolean} inferRejected                 刪過推算框就不再長回來
+   * @property {boolean} dup
+   * @property {'censor'|'frame'} mode                 兩個都開時使用者選的模式
+   * @property {?{blob:Blob, ext:string}} cache
+   */
+  /** @type {Item[]} */
+  let items = [];
+  let selected = -1;
+  let previewToken = 0;
+  let busy = false;
+  const fileOk = location.protocol !== 'file:';
+
+  // ==========================================================================
+  // 外框
+  //
+  // 這一頁走 http://，同源的 <img> 繪入 canvas 不會 taint，所以直接讀
+  // assets/frame.png 就好，不必像 index.html 那樣內嵌 41KB 的 base64。
+  // （index.html 必須內嵌，因為它要能在 file:// 下用。）
+  // ==========================================================================
+
+  const frameReady = (async () => {
+    if (!fileOk) throw new Error('file:// 下無法載入外框');
+    pframe.src = FRAME_SRC;
+    await pframe.decode();
+    return pframe;
+  })();
+  frameReady.catch(() => { /* 由 gate 負責說明，這裡只避免 unhandled rejection */ });
+
+  // ==========================================================================
+  // 去白邊掃描（與 index.html 同一套判定，數值不可改動）
+  // ==========================================================================
+
+  const SCAN_MAX   = 512;
+  const BG_LUMA    = 215;
+  const BG_TOL     = 12;
+  const MARGIN_MIN = 0.03;
+  const SCAN_SLACK = 2;
+
+  function scanCanvas(bmp) {
+    const k = Math.min(1, SCAN_MAX / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k));
+    const h = Math.max(1, Math.round(bmp.height * k));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0, w, h);
+    return { data: ctx.getImageData(0, 0, w, h).data, w, h, kx: w / bmp.width, ky: h / bmp.height };
+  }
+
+  function medianPatch(scan, x0, y0) {
+    const ch = [[], [], []];
+    for (let y = y0; y < y0 + 5; y++) {
+      for (let x = x0; x < x0 + 5; x++) {
+        const o = (y * scan.w + x) * 4;
+        ch[0].push(scan.data[o]);
+        ch[1].push(scan.data[o + 1]);
+        ch[2].push(scan.data[o + 2]);
+      }
+    }
+    return ch.map(v => v.sort((a, b) => a - b)[v.length >> 1]);
+  }
+
+  function sampleCorners(scan) {
+    if (scan.w < 5 || scan.h < 5) return null;
+    return [
+      medianPatch(scan, 0, 0),
+      medianPatch(scan, scan.w - 5, 0),
+      medianPatch(scan, 0, scan.h - 5),
+      medianPatch(scan, scan.w - 5, scan.h - 5),
+    ];
+  }
+
+  function bgColorOf(corners) {
+    if (!corners) return null;
+    for (const c of corners) {
+      if (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < BG_LUMA) return null;
+    }
+    for (let ch = 0; ch < 3; ch++) {
+      let lo = 255, hi = 0;
+      for (const c of corners) {
+        if (c[ch] < lo) lo = c[ch];
+        if (c[ch] > hi) hi = c[ch];
+      }
+      if (hi - lo > BG_TOL) return null;
+    }
+    return [0, 1, 2].map(ch => Math.round(corners.reduce((s, c) => s + c[ch], 0) / corners.length));
+  }
+
+  function scanMargins(scan, bg) {
+    const { data, w, h } = scan;
+    const isBg = o =>
+      data[o + 3] < 8 ||
+      (Math.abs(data[o]     - bg[0]) <= BG_TOL &&
+       Math.abs(data[o + 1] - bg[1]) <= BG_TOL &&
+       Math.abs(data[o + 2] - bg[2]) <= BG_TOL);
+    const colBg = x => { for (let y = 0; y < h; y++) if (!isBg((y * w + x) * 4)) return false; return true; };
+    const rowBg = y => { for (let x = 0; x < w; x++) if (!isBg((y * w + x) * 4)) return false; return true; };
+
+    let l = 0;
+    while (l < w && colBg(l)) l++;
+    if (l === w) return null;
+    let r = w - 1;
+    while (r > l && colBg(r)) r--;
+    let t = 0;
+    while (t < h && rowBg(t)) t++;
+    let b = h - 1;
+    while (b > t && rowBg(b)) b--;
+
+    return { l, r: w - 1 - r, t, b: h - 1 - b };
+  }
+
+  /**
+   * 完整顯示用的內容矩形：四邊各自去掉純色留白，不要求成對、不設門檻。
+   * cover 那套是「保守、寧可不裁」，因為裁錯會切掉商品；完整顯示不裁商品，
+   * 去掉的只是會被白底取代的留白，所以可以放手做——目的是讓主體真的
+   * 上下左右置中，而不是連同不對稱的留白一起置中。
+   */
+  function wholeRect(bmp, scan, m) {
+    const back = (v, k) => Math.max(0, Math.round((v - SCAN_SLACK) / k));
+    const x = back(m.l, scan.kx), y = back(m.t, scan.ky);
+    const w = bmp.width - x - back(m.r, scan.kx);
+    const h = bmp.height - y - back(m.b, scan.ky);
+    return w > 0 && h > 0 ? { x, y, w, h } : null;
+  }
+
+  function contentRect(bmp) {
+    const none = { x: 0, y: 0, w: bmp.width, h: bmp.height, trim: null };
+
+    let scan;
+    try {
+      scan = scanCanvas(bmp);
+    } catch (err) {
+      return none;
+    }
+
+    const bg = bgColorOf(sampleCorners(scan));
+    if (!bg) return none;
+    const m = scanMargins(scan, bg);
+    if (!m) return none;
+    none.fit = wholeRect(bmp, scan, m);
+
+    const bigL = m.l / scan.w >= MARGIN_MIN;
+    const bigR = m.r / scan.w >= MARGIN_MIN;
+    const bigT = m.t / scan.h >= MARGIN_MIN;
+    const bigB = m.b / scan.h >= MARGIN_MIN;
+    const trimX = bigL && bigR && !bigT && !bigB;
+    const trimY = bigT && bigB && !bigL && !bigR;
+    if (!trimX && !trimY) return none;
+
+    const back = (v, k) => Math.max(0, Math.round((v - SCAN_SLACK) / k));
+
+    if (trimX) {
+      const a = back(m.l, scan.kx);
+      const b = back(m.r, scan.kx);
+      const w = bmp.width - a - b;
+      if (w <= 0 || (!a && !b)) return none;
+      return { x: a, y: 0, w, h: bmp.height, trim: { axis: 'x', a, b }, fit: none.fit };
+    }
+    const a = back(m.t, scan.ky);
+    const b = back(m.b, scan.ky);
+    const h = bmp.height - a - b;
+    if (h <= 0 || (!a && !b)) return none;
+    return { x: 0, y: a, w: bmp.width, h, trim: { axis: 'y', a, b }, fit: none.fit };
+  }
+
+  // ==========================================================================
+  // 裁切矩形（與 index.html 同一套計算）
+  // ==========================================================================
+
+  // fit＝完整顯示：改用 contain（取短邊比例），整張照片放進 1000×1000，
+  // 空出來的兩側（直圖）或上下（橫圖）留白底。fit 為假時與 index.html 同一套
+  // cover 計算，逐位元不變量只靠這條分支守住。
+  function fitScale(rect, fit) {
+    return fit ? Math.min(SIZE / rect.w, SIZE / rect.h)
+               : Math.max(SIZE / rect.w, SIZE / rect.h);
+  }
+
+  function panRange(rect, z, fit) {
+    const f = fitScale(rect, fit) * z;
+    return {
+      x: Math.max(0, (rect.w * f - SIZE) / 2),
+      y: Math.max(0, (rect.h * f - SIZE) / 2),
+    };
+  }
+
+  function srcRect(rect, adj, fit) {
+    const f = fitScale(rect, fit) * adj.z;
+    const s = SIZE / f;
+    const r = panRange(rect, adj.z, fit);
+    const dx = Math.min(r.x, Math.max(-r.x, adj.dx));
+    const dy = Math.min(r.y, Math.max(-r.y, adj.dy));
+    return {
+      sx: rect.x + (rect.w - s) / 2 - dx / f,
+      sy: rect.y + (rect.h - s) / 2 - dy / f,
+      sw: s, sh: s, f, dx, dy,
+    };
+  }
+
+  /**
+   * 取景框 r 與內容矩形的交集，連同它在輸出上的位置。完整顯示時取景框比
+   * 內容大，超出的部分不能讓 drawImage 自己去夾——去白邊照片的留白
+   * 不是純白，會變成一圈灰邊，所以只畫內容、其餘交給白底。
+   */
+  /**
+   * 構圖可以縮到多小：「整張內容剛好放進 1000×1000」（＝contain）的一半。
+   * 只縮到 contain 不夠——外框四周的邊條與兩角標誌會壓住照片邊緣，
+   * 要再縮一點才躲得開。縮到 100% 以下時平移餘裕為 0，照片永遠置中。
+   *   完整顯示  100% 就是 contain → 下限 50%
+   *   裁切填滿  100% 是 cover   → 下限 (短邊/長邊) × 50%
+   */
+  const FIT_SHRINK = 0.5;
+  function minZoom(item) {
+    if (!item || !item.measure) return ZOOM_MIN;
+    if (item.fitOn) return FIT_SHRINK;
+    const c = item.measure.content;
+    return Math.min(c.w, c.h) / Math.max(c.w, c.h) * FIT_SHRINK;
+  }
+
+  /** 取景框會不會超出內容：完整顯示，或裁切模式被縮到 100% 以下 */
+  const loose = item => item.fitOn || item.adjust.z < 1 - 1e-6;
+
+  /** 這張實際拿來算構圖的內容矩形：完整顯示用四邊去白的那一個 */
+  function rectOf(content, fit) {
+    return fit && content.fit ? content.fit : content;
+  }
+
+  function visiblePart(rect, r) {
+    const x0 = Math.max(r.sx, rect.x), y0 = Math.max(r.sy, rect.y);
+    const x1 = Math.min(r.sx + r.sw, rect.x + rect.w);
+    const y1 = Math.min(r.sy + r.sh, rect.y + rect.h);
+    if (x1 <= x0 || y1 <= y0) return null;
+    return {
+      sx: x0, sy: y0, sw: x1 - x0, sh: y1 - y0,
+      dx: (x0 - r.sx) * r.f, dy: (y0 - r.sy) * r.f,
+      dw: (x1 - x0) * r.f, dh: (y1 - y0) * r.f,
+    };
+  }
+
+  async function loadBitmap(file) {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch (err) {
+      if (/heic|heif/i.test(file.type) || /\.heic$/i.test(file.name)) {
+        throw new Error('此瀏覽器無法解碼 HEIC，請改用 Safari');
+      }
+      if (!file.type.startsWith('image/')) throw new Error('不是圖片檔');
+      throw new Error('無法解碼（' + (err && err.name ? err.name : '未知錯誤') + '）');
+    }
+  }
+
+  // ==========================================================================
+  // 偵測（與 censor.html 同一套參數與流程）
+  // ==========================================================================
+
+  const SCORE_THRESHOLD = 0.15;
+  const NMS_IOU         = 0.45;
+  const BOX_PAD         = 0.13;
+  const RESOLUTIONS     = [320, 640];
+  const AREA_WARN       = 0.35;
+  const BOX_MAX_AREA    = 0.55;
+
+  const LABELS = [
+    'FEMALE_GENITALIA_COVERED', 'FACE_FEMALE', 'BUTTOCKS_EXPOSED',
+    'FEMALE_BREAST_EXPOSED', 'FEMALE_GENITALIA_EXPOSED', 'MALE_BREAST_EXPOSED',
+    'ANUS_EXPOSED', 'FEET_EXPOSED', 'BELLY_COVERED', 'FEET_COVERED',
+    'ARMPITS_COVERED', 'ARMPITS_EXPOSED', 'FACE_MALE', 'BELLY_EXPOSED',
+    'MALE_GENITALIA_EXPOSED', 'ANUS_COVERED', 'FEMALE_BREAST_COVERED',
+    'BUTTOCKS_COVERED',
+  ];
+
+  const TARGET = new Set([
+    'FEMALE_BREAST_EXPOSED', 'FEMALE_BREAST_COVERED',
+    'FEMALE_GENITALIA_EXPOSED', 'FEMALE_GENITALIA_COVERED',
+    'BUTTOCKS_EXPOSED', 'BUTTOCKS_COVERED',
+    'ANUS_EXPOSED', 'ANUS_COVERED',
+    'MALE_GENITALIA_EXPOSED',
+  ]);
+
+  function partOf(cls) {
+    if (cls.includes('BREAST'))    return 'BREAST';
+    if (cls.includes('GENITALIA')) return 'GENITALIA';
+    if (cls.includes('BUTTOCKS'))  return 'BUTTOCKS';
+    if (cls.includes('ANUS'))      return 'ANUS';
+    return 'OTHER';
+  }
+
+  let session = null;
+  let modelReady = false;
+  let modelPromise = null;
+
+  const MB = 1048576;
+
+  async function fetchWithProgress(url, onProgress) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}：${url}`);
+    const total = +res.headers.get('content-length') || 0;
+    if (!res.body) return new Uint8Array(await res.arrayBuffer());
+
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.length;
+      onProgress(loaded, total);
+    }
+    const out = new Uint8Array(loaded);
+    let at = 0;
+    for (const c of chunks) { out.set(c, at); at += c.length; }
+    return out;
+  }
+
+  /** 連 ort 的 JS glue 都延遲載入——只套框的批次不該下載任何一個位元組 */
+  function loadOrtScript() {
+    return new Promise((res, rej) => {
+      if (window.ort) { res(); return; }
+      const s = document.createElement('script');
+      s.src = './vendor/ort.wasm.min.js';
+      s.onload = () => res();
+      s.onerror = () => rej(new Error('無法載入 vendor/ort.wasm.min.js'));
+      document.head.append(s);
+    });
+  }
+
+  /** 第一次有人打開遮罩開關才會走到這裡 */
+  function ensureModel() {
+    if (modelPromise) return modelPromise;
+    modelPromise = (async () => {
+      modelBar.classList.add('show');
+      if (!fileOk) {
+        modelBar.classList.add('fail');
+        modelMsg.textContent = '未載入：此頁需要以本機 server 開啟';
+        throw new Error('file://');
+      }
+      try {
+        modelMsg.textContent = '正在載入偵測模型…';
+        await loadOrtScript();
+
+        // 沒有 COOP/COEP 就沒有 SharedArrayBuffer，多執行緒會直接失敗。
+        // npx serve 與 GitHub Pages 都不設那組標頭，所以固定單執行緒。
+        ort.env.wasm.numThreads = 1;
+        ort.env.logLevel = 'error';
+
+        const assets = [
+          { url: './vendor/ort-wasm-simd-threaded.wasm' },
+          { url: './models/320n.onnx' },
+        ];
+        const got  = new Array(assets.length).fill(0);
+        const size = new Array(assets.length).fill(0);
+        modelBar.classList.add('loading');
+
+        const paint = () => {
+          const done = got.reduce((a, b) => a + b, 0);
+          const all  = size.reduce((a, b) => a + b, 0);
+          modelBarI.style.width = all ? (done / all * 100).toFixed(1) + '%' : '0%';
+          modelPct.textContent = all
+            ? `${(done / MB).toFixed(1)} / ${(all / MB).toFixed(1)} MB`
+            : `${(done / MB).toFixed(1)} MB`;
+        };
+
+        await Promise.all(assets.map(async (a, i) => {
+          try {
+            const h = await fetch(a.url, { method: 'HEAD' });
+            size[i] = +h.headers.get('content-length') || 0;
+          } catch { /* 拿不到就算了，paint() 會退回只顯示已下載量 */ }
+        }));
+
+        modelMsg.textContent = '首次載入需下載約 ' +
+          (size.reduce((a, b) => a + b, 0) / MB).toFixed(0) + 'MB，之後會走快取…';
+
+        const bytes = [];
+        for (let i = 0; i < assets.length; i++) {
+          bytes[i] = await fetchWithProgress(assets[i].url, (loaded, total) => {
+            got[i] = loaded;
+            if (total && !size[i]) size[i] = total;
+            paint();
+          });
+          got[i] = bytes[i].length;
+          size[i] = bytes[i].length;
+          paint();
+        }
+
+        ort.env.wasm.wasmBinary = bytes[0].buffer;
+        ort.env.wasm.wasmPaths = new URL('./vendor/', location.href).href;
+
+        modelMsg.textContent = '正在初始化…';
+        session = await ort.InferenceSession.create(bytes[1], {
+          executionProviders: ['wasm'],
+          graphOptimizationLevel: 'all',
+        });
+
+        modelReady = true;
+        modelBar.classList.remove('loading');
+        modelBar.classList.add('ready');
+        modelMsg.textContent = '偵測模型已就緒';
+        // 就緒是一次性的好消息，講完就收。ready 這個 class 留著——它是
+        // 「模型可用」的狀態，不是那條列子的可見性
+        setTimeout(() => modelBar.classList.remove('show'), 4000);
+      } catch (err) {
+        modelBar.classList.remove('loading');
+        modelBar.classList.add('fail');
+        // 模型載入失敗絕對不能表現成「偵測到 0 個部位」——那會讓人以為圖片是安全的。
+        // 所以連同所有遮罩開關一起退回關閉，讓狀態誠實。
+        modelMsg.textContent = '模型載入失敗：' + (err && err.message ? err.message : err) +
+                               '　（遮罩開關已全部退回關閉）';
+        for (const it of items) it.censorOn = false;
+        render();
+        syncPreview();
+        updateGo();
+        throw err;
+      }
+    })();
+    return modelPromise;
+  }
+
+  const padCanvas = document.createElement('canvas');
+  const padCtx    = padCanvas.getContext('2d', { willReadFrequently: true });
+
+  function preprocess(bmp, res) {
+    const maxSize = Math.max(bmp.width, bmp.height);
+    padCanvas.width = res;
+    padCanvas.height = res;
+    padCtx.fillStyle = '#000';
+    padCtx.fillRect(0, 0, res, res);
+    const k = res / maxSize;
+    padCtx.drawImage(bmp, 0, 0, bmp.width * k, bmp.height * k);
+
+    const { data } = padCtx.getImageData(0, 0, res, res);
+    const n = res * res;
+    const f = new Float32Array(3 * n);
+    for (let i = 0; i < n; i++) {
+      f[i]         = data[i * 4]     / 255;
+      f[i + n]     = data[i * 4 + 1] / 255;
+      f[i + n * 2] = data[i * 4 + 2] / 255;
+    }
+    return { tensor: new ort.Tensor('float32', f, [1, 3, res, res]), maxSize };
+  }
+
+  function iou(a, b) {
+    const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
+    const x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+    if (x2 <= x1 || y2 <= y1) return 0;
+    const inter = (x2 - x1) * (y2 - y1);
+    return inter / (a.w * a.h + b.w * b.h - inter);
+  }
+
+  async function detectOnce(bmp, res) {
+    const { tensor, maxSize } = preprocess(bmp, res);
+    const out = await session.run({ images: tensor });
+    const o = out[session.outputNames[0]];
+    const [, ch, num] = o.dims;
+    const d = o.data;
+    const scale = maxSize / res;
+    const found = [];
+
+    for (let i = 0; i < num; i++) {
+      let best = 0, bestId = -1;
+      for (let c = 4; c < ch; c++) {
+        const s = d[c * num + i];
+        if (s > best) { best = s; bestId = c - 4; }
+      }
+      if (best < SCORE_THRESHOLD) continue;
+      const cls = LABELS[bestId];
+      if (!TARGET.has(cls)) continue;
+
+      const cx = d[i], cy = d[num + i], bw = d[2 * num + i], bh = d[3 * num + i];
+      let x = (cx - bw / 2) * scale;
+      let y = (cy - bh / 2) * scale;
+      let w = bw * scale;
+      let h = bh * scale;
+
+      x = Math.max(0, Math.min(x, bmp.width));
+      y = Math.max(0, Math.min(y, bmp.height));
+      w = Math.min(w, bmp.width - x);
+      h = Math.min(h, bmp.height - y);
+      if (w <= 1 || h <= 1) continue;
+
+      found.push({ x, y, w, h, cls, score: best, part: partOf(cls) });
+    }
+    return found;
+  }
+
+  /** NMS 保留最高分的框；不能取外接矩形，那會讓框在多輪合併中越滾越大 */
+  function mergeBoxes(all) {
+    const keep = [];
+    for (const d of all.sort((a, b) => b.score - a.score)) {
+      let dup = false;
+      for (const k of keep) {
+        if (k.part === d.part && iou(d, k) > NMS_IOU) { dup = true; break; }
+      }
+      if (!dup) keep.push(d);
+    }
+    return keep;
+  }
+
+  /** 補模型的能力缺口：胸部有遮、下體沒遮是最常見的漏遮，降閾值也救不回來 */
+  function inferCrotch(boxes, imgW, imgH) {
+    const breasts = boxes.filter(b => b.part === 'BREAST');
+    const hasCrotch = boxes.some(b => b.part === 'GENITALIA');
+    if (breasts.length !== 2 || hasCrotch) return null;
+
+    const [a, b] = breasts;
+    const cxA = a.x + a.w / 2, cyA = a.y + a.h / 2;
+    const cxB = b.x + b.w / 2, cyB = b.y + b.h / 2;
+    const midX = (cxA + cxB) / 2;
+    const midY = (cyA + cyB) / 2;
+
+    const span = Math.hypot(cxA - cxB, cyA - cyB);
+    const chest = Math.max(span, (a.w + b.w) / 2);
+    const down = chest * 1.7;
+
+    const w = chest * 0.95;
+    const h = chest * 0.95;
+    const x = midX - w / 2;
+    const y = midY + down - h / 2;
+
+    if (y > imgH || y + h < 0) return null;
+
+    const cx = Math.max(0, Math.min(x, imgW - 1));
+    const cy = Math.max(0, Math.min(y, imgH - 1));
+    return {
+      x: cx, y: cy,
+      w: Math.min(w, imgW - cx),
+      h: Math.min(h, imgH - cy),
+      cls: 'FEMALE_GENITALIA_INFERRED',
+      score: 0,
+      part: 'GENITALIA',
+      inferred: true,
+    };
+  }
+
+  function padBox(b, imgW, imgH) {
+    const px = b.w * BOX_PAD, py = b.h * BOX_PAD;
+    const x1 = Math.max(0, b.x - px), y1 = Math.max(0, b.y - py);
+    const x2 = Math.min(imgW, b.x + b.w + px), y2 = Math.min(imgH, b.y + b.h + py);
+    return { ...b, x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
+
+  async function detect(bmp, rejectInferred) {
+    const all = [];
+    for (const res of RESOLUTIONS) {
+      const r = await detectOnce(bmp, res);
+      all.push(...r);
+    }
+    const boxes = mergeBoxes(all).map(b => padBox(b, bmp.width, bmp.height));
+
+    if (!rejectInferred) {
+      const inferred = inferCrotch(boxes, bmp.width, bmp.height);
+      if (inferred) boxes.push(inferred);
+    }
+
+    for (const b of boxes) {
+      b.suspect = (b.w * b.h) / (bmp.width * bmp.height) > BOX_MAX_AREA;
+    }
+    return boxes;
+  }
+
+  // ==========================================================================
+  // 遮罩面積
+  //
+  // 分母是**實際會輸出的可見區域**，不是原圖。套框啟用後畫面被裁掉一塊，
+  // 沿用原圖面積會把佔比算低，警示往「太寬鬆」的方向失準。
+  // 框會重疊，直接相加會高估，所以用低解析度網格點算聯集。
+  // ==========================================================================
+
+  function maskedRatio(item) {
+    const boxes = item.boxes;
+    if (!boxes.length || !item.measure) return 0;
+    let x0 = 0, y0 = 0, rw = item.measure.w, rh = item.measure.h;
+    if (item.frameOn) {
+      const rc = rectOf(item.measure.content, item.fitOn);
+      const r = srcRect(rc, item.adjust, item.fitOn);
+      // 完整顯示時取景框含白邊，分母只算照片真的出現的那塊
+      const v = item.fitOn ? visiblePart(rc, r) : r;
+      if (!v) return 0;
+      x0 = v.sx; y0 = v.sy; rw = v.sw; rh = v.sh;
+    }
+    const N = 160;
+    const gw = rw / N, gh = rh / N;
+    let hit = 0;
+    for (let gy = 0; gy < N; gy++) {
+      const py = y0 + (gy + 0.5) * gh;
+      for (let gx = 0; gx < N; gx++) {
+        const px = x0 + (gx + 0.5) * gw;
+        for (const b of boxes) {
+          if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { hit++; break; }
+        }
+      }
+    }
+    return hit / (N * N);
+  }
+
+  // ==========================================================================
+  // 合成
+  //
+  // 四種組合走同一個函式。關鍵在遮罩框的座標換算——它與照片裁切共用
+  // srcRect() 的同一組參數，所以遮罩永遠貼在原本那個部位上。
+  //
+  // 繪製順序：白底 → 照片 → 遮罩 → 外框。遮罩在外框之前，也就是邏輯上
+  // 「先遮後套」，只是不必真的產生中間那張圖，全程只編一次 JPEG。
+  // ==========================================================================
+
+  const outCanvas = document.createElement('canvas');
+
+  async function compose(item) {
+    const bmp = await loadBitmap(item.file);
+    try {
+      const ctx = outCanvas.getContext('2d');
+
+      if (item.frameOn) {
+        const frame = await frameReady;
+        outCanvas.width = outCanvas.height = SIZE;
+        ctx.imageSmoothingQuality = 'high';
+
+        // 透明來源（去背 PNG）轉 JPEG 會變黑，先鋪白底
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, SIZE, SIZE);
+
+        const content = rectOf(item.measure ? item.measure.content : contentRect(bmp), item.fitOn);
+        const r = srcRect(content, item.adjust, item.fitOn);
+        // 取景框可能比內容大（完整顯示，或把構圖縮到 100% 以下）時只畫交集。
+        // 100% 的裁切填滿仍走原本那一行，index.html 的逐位元不變量靠它守住
+        if (loose(item)) {
+          const v = visiblePart(content, r);
+          if (v) ctx.drawImage(bmp, v.sx, v.sy, v.sw, v.sh, v.dx, v.dy, v.dw, v.dh);
+        } else {
+          ctx.drawImage(bmp, r.sx, r.sy, r.sw, r.sh, 0, 0, SIZE, SIZE);
+        }
+
+        if (item.censorOn) {
+          ctx.fillStyle = '#000';
+          for (const b of item.boxes) {
+            ctx.fillRect((b.x - r.sx) * r.f, (b.y - r.sy) * r.f, b.w * r.f, b.h * r.f);
+          }
+        }
+        ctx.drawImage(frame, 0, 0, SIZE, SIZE);
+      } else if (item.fitOn) {
+        // 沒套框的完整顯示：邊長取內容的長邊（不縮放、不掉解析度），
+        // 主體置中，直圖左右、橫圖上下透明，輸出 PNG
+        const content = rectOf(item.measure ? item.measure.content : contentRect(bmp), true);
+        const side = Math.max(content.w, content.h);
+        const ox = (side - content.w) / 2 - content.x;
+        const oy = (side - content.h) / 2 - content.y;
+        outCanvas.width = outCanvas.height = side;
+        ctx.clearRect(0, 0, side, side);
+        ctx.drawImage(bmp, content.x, content.y, content.w, content.h,
+                      ox + content.x, oy + content.y, content.w, content.h);
+        if (item.censorOn) {
+          ctx.fillStyle = '#000';
+          for (const b of item.boxes) ctx.fillRect(b.x + ox, b.y + oy, b.w, b.h);
+        }
+        const png = await new Promise(res => outCanvas.toBlob(res, 'image/png'));
+        if (!png) throw new Error('toBlob 失敗');
+        return png;
+      } else {
+        // 只遮罩：維持原尺寸，與 censor.html 逐位元相同
+        outCanvas.width = bmp.width;
+        outCanvas.height = bmp.height;
+        ctx.drawImage(bmp, 0, 0);
+        ctx.fillStyle = '#000';
+        for (const b of item.boxes) ctx.fillRect(b.x, b.y, b.w, b.h);
+      }
+
+      const blob = await new Promise(res => outCanvas.toBlob(res, 'image/jpeg', QUALITY));
+      if (!blob) throw new Error('toBlob 失敗');
+      return blob;
+    } finally {
+      bmp.close();
+    }
+  }
+
+  // ==========================================================================
+  // 輸出命名
+  // ==========================================================================
+
+  /** 去掉會在 ZIP 裡造出詭異路徑的字元；空白、連字號與中文一律保留 */
+  const BAD_NAME = new RegExp('[\\\\/:*?"<>|\\x00-\\x1f]', 'g');
+  function sanitize(s) {
+    return s.replace(BAD_NAME, '').replace(/^[\s.]+|[\s.]+$/g, '');
+  }
+
+  const extOf = n => { const d = n.lastIndexOf('.'); return d < 0 ? '' : n.slice(d); };
+  const stemOf = n => { const d = n.lastIndexOf('.'); return d < 0 ? n : n.slice(0, d); };
+
+  /** 這張會不會被重新編碼；兩個開關都關就是原檔轉存 */
+  const processed = it => it.frameOn || it.censorOn || it.fitOn;
+  /** 沒套框的完整顯示要留透明，只能是 PNG */
+  const pngOut = it => !it.frameOn && it.fitOn;
+
+  /**
+   * 兩層述詞，用途不同，混用就會出現互相矛盾的數字：
+   *
+   *   decodable    能不能處理  → 一鍵區的作用域（bulkSet 改誰、syncBulk 的分母）
+   *   outputtable  會不會進 ZIP → 輸出的作用域（plan 的編號、按鈕張數）
+   *
+   * 一鍵區刻意**不**跟著勾選縮。若跟著縮：取消勾選兩張 → 按「套框全開」（只動到
+   * 其餘的）→ 把那兩張勾回來，它們的套框是關的，但使用者記得自己按過全開；
+   * 而且全不選時兩列會變成「—」且按下去沒有作用。固定分母也讓「先調好再勾選」
+   * 這個順序能正常運作。
+   */
+  const decodable   = it => it.status === 'ready';
+  const outputtable = it => decodable(it) && it.pickOn;
+
+  /**
+   * 依目前清單順序算出每一筆的輸出名。
+   * 失敗的檔案不佔序號——留洞會讓人以為漏抓了檔案。
+   */
+  function plan() {
+    const ready = items.filter(outputtable);
+    const base = sanitize(oname.value);
+    const pad = String(ready.length).length;
+    const folder = base || ('money-sorry-' + MS.stamp());
+    const used = new Set();
+    const entries = ready.map((it, i) => {
+      const ext = processed(it) ? (pngOut(it) ? '.png' : '.jpg') : (extOf(it.file.name) || '.jpg');
+      const raw = base
+        ? base + '-' + String(i + 1).padStart(pad, '0') + ext
+        : stemOf(it.file.name) + (processed(it) ? SUFFIX : '') + ext;
+      return { item: it, name: dedupe(raw, used), n: i + 1 };
+    });
+    return { base, folder, entries };
+  }
+
+  // ==========================================================================
+  // 預覽
+  //
+  // 三層疊起來：照片、遮罩、外框。照片與遮罩層共用同一組幾何，所以遮罩
+  // 永遠貼在照片上；外框固定不動。
+  //
+  // 兩個模式看到的東西不一樣，不只是手勢不同：
+  //   編輯遮罩  完整原圖 ＋ 虛線裁切範圍。必須在這裡確認，因為只在裁切後的
+  //             視野裡看過，之後把構圖拉遠就會露出原本在畫面外、沒遮到的部位。
+  //   調整構圖  1000×1000 的實際輸出，遮罩唯讀。
+  // ==========================================================================
+
+  const BOX_CANVAS_MAX = 1400;   // 遮罩圖層的內部解析度上限；4000px 的畫布沒必要
+  const HANDLE_PX = 9;
+  const HANDLES = ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'];
+  const CURSORS = {
+    nw: 'nwse-resize', se: 'nwse-resize',
+    ne: 'nesw-resize', sw: 'nesw-resize',
+    n: 'ns-resize', s: 'ns-resize',
+    w: 'ew-resize', e: 'ew-resize',
+  };
+
+  let selectedBox = null;
+  let boxScale = 1;               // 遮罩畫布內部座標 / 原圖座標
+
+  function current() {
+    const item = selected >= 0 ? items[selected] : null;
+    return item && item.measure ? item : null;
+  }
+
+  /** 這張現在實際在哪個模式；兩個開關的狀態決定有哪些模式可選 */
+  function effMode(item) {
+    if (!item) return 'plain';
+    if (item.censorOn && item.frameOn) return item.mode;
+    if (item.censorOn) return 'censor';
+    if (item.frameOn) return 'frame';
+    return 'plain';
+  }
+
+  function syncControls(item) {
+    const m = effMode(item);
+    const canZoom = item && m === 'frame';
+    const z = item ? item.adjust.z : 1;
+    const range = canZoom ? panRange(rectOf(item.measure.content, item.fitOn), z, item.fitOn) : { x: 0, y: 0 };
+    zoombar.classList.toggle('show', !!canZoom);
+    zlevel.textContent = Math.round(z * 100) + '%';
+    zlevel.disabled = !canZoom || !item.moved;
+    zout.disabled = !canZoom || z <= minZoom(item) + 1e-3;
+    zin.disabled  = !canZoom || z >= ZOOM_MAX - 1e-3;
+    // 抓手看模式，touch-action 看餘裕。正方形照片在 100% 時兩軸的餘裕都是 0，
+    // 綁在一起會讓一個明明拖得動（一縮放就有餘裕）的模式顯示成預設箭頭
+    stage.classList.toggle('framing', !!canZoom);
+    stage.classList.toggle('movable', !!canZoom && (range.x > 0.5 || range.y > 0.5));
+  }
+
+  /**
+   * 把幾何寫進照片層與遮罩層。兩層永遠拿同一組數字，遮罩才不會跟照片脫節。
+   *   frame 模式  舞台是 1000×1000 的輸出視窗，照片依 srcRect 擺放
+   *   其他模式    舞台就是整張原圖，照片鋪滿
+   */
+  function layout(item) {
+    const m = effMode(item);
+    const iw = item.measure.w, ih = item.measure.h;
+
+    if (m === 'frame') {
+      const r = srcRect(rectOf(item.measure.content, item.fitOn), item.adjust, item.fitOn);
+      item.adjust.dx = r.dx;
+      item.adjust.dy = r.dy;
+      const pct = v => (v / SIZE * 100) + '%';
+      const geo = {
+        left: pct(-r.sx * r.f), top: pct(-r.sy * r.f),
+        width: pct(iw * r.f), height: pct(ih * r.f),
+      };
+      stage.style.aspectRatio = '1';
+      Object.assign(pphoto.style, geo);
+      Object.assign(pboxes.style, geo);
+      pphoto.style.clipPath = loose(item) ? contentClip(item, rectOf(item.measure.content, item.fitOn)) : '';
+      cropline.style.display = 'none';
+    } else if (m === 'plain' && item.fitOn) {
+      // 沒套框的完整顯示：正方形、主體置中，空白處透出棋盤格＝輸出的透明
+      const c = rectOf(item.measure.content, true);
+      const side = Math.max(c.w, c.h);
+      const pct = v => (v / side * 100) + '%';
+      const geo = {
+        left: pct((side - c.w) / 2 - c.x), top: pct((side - c.h) / 2 - c.y),
+        width: pct(iw), height: pct(ih),
+      };
+      stage.style.aspectRatio = '1';
+      Object.assign(pphoto.style, geo);
+      Object.assign(pboxes.style, geo);
+      pphoto.style.clipPath = contentClip(item, c);
+      cropline.style.display = 'none';
+    } else {
+      const geo = { left: '0%', top: '0%', width: '100%', height: '100%' };
+      stage.style.aspectRatio = iw + ' / ' + ih;
+      Object.assign(pphoto.style, geo);
+      pphoto.style.clipPath = '';
+      Object.assign(pboxes.style, geo);
+
+      // 編輯遮罩時標出會被裁掉的範圍——那裡的部位仍然要遮，構圖隨時可能拉遠
+      if (m === 'censor' && item.frameOn) {
+        const r = srcRect(rectOf(item.measure.content, item.fitOn), item.adjust, item.fitOn);
+        // 完整顯示時取景框比照片大，夾回照片範圍，虛線才不會畫到畫面外
+        const x0 = Math.max(0, r.sx), y0 = Math.max(0, r.sy);
+        const x1 = Math.min(iw, r.sx + r.sw), y1 = Math.min(ih, r.sy + r.sh);
+        cropline.style.display = '';
+        cropline.style.left   = (x0 / iw * 100) + '%';
+        cropline.style.top    = (y0 / ih * 100) + '%';
+        cropline.style.width  = ((x1 - x0) / iw * 100) + '%';
+        cropline.style.height = ((y1 - y0) / ih * 100) + '%';
+      } else {
+        cropline.style.display = 'none';
+      }
+    }
+    repaintBoxes(item);
+  }
+
+  /** 預覽照片只露出內容矩形（去白邊後的範圍），與 compose 的 visiblePart 一致 */
+  function contentClip(item, c) {
+    const iw = item.measure.w, ih = item.measure.h;
+    const pc = v => (v * 100) + '%';
+    return `inset(${pc(c.y / ih)} ${pc((iw - c.x - c.w) / iw)} ${pc((ih - c.y - c.h) / ih)} ${pc(c.x / iw)})`;
+  }
+
+  function repaintBoxes(item) {
+    const iw = item.measure.w, ih = item.measure.h;
+    const k = Math.min(1, BOX_CANVAS_MAX / Math.max(iw, ih));
+    const cw = Math.max(1, Math.round(iw * k));
+    const chh = Math.max(1, Math.round(ih * k));
+    if (pboxes.width !== cw || pboxes.height !== chh) {
+      pboxes.width = cw;
+      pboxes.height = chh;
+    }
+    boxScale = cw / iw;
+
+    bctx.clearRect(0, 0, cw, chh);
+    if (!item.censorOn || !item.boxes.length) return;
+
+    const editing = effMode(item) === 'censor';
+    const rect = b => [b.x * boxScale, b.y * boxScale, b.w * boxScale, b.h * boxScale];
+
+    // 分兩趟畫：先全部填黑，裝飾才不會被後面畫的方塊蓋掉
+    bctx.fillStyle = '#000';
+    for (const b of item.boxes) bctx.fillRect(...rect(b));
+    if (!editing) return;
+
+    for (const b of item.boxes) {
+      if (!b.inferred) continue;
+      const [x, y, w, h] = rect(b);
+      bctx.strokeStyle = '#f8b72a';
+      bctx.lineWidth = 2;
+      bctx.setLineDash([6, 4]);
+      bctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      bctx.setLineDash([]);
+    }
+
+    if (selectedBox && item.boxes.includes(selectedBox)) {
+      const [x, y, w, h] = rect(selectedBox);
+      bctx.strokeStyle = '#ff5a3c';
+      bctx.lineWidth = 3;
+      bctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      // 方塊是全黑的，把手要白底深框才看得見
+      for (const [hx, hy] of handlePoints(x, y, w, h)) {
+        bctx.fillStyle = '#fff';
+        bctx.strokeStyle = '#ff5a3c';
+        bctx.lineWidth = 2;
+        bctx.beginPath();
+        bctx.rect(hx - HANDLE_PX / 2, hy - HANDLE_PX / 2, HANDLE_PX, HANDLE_PX);
+        bctx.fill();
+        bctx.stroke();
+      }
+    }
+  }
+
+  function handlePoints(x, y, w, h) {
+    return [
+      [x, y], [x + w / 2, y], [x + w, y],
+      [x, y + h / 2], [x + w, y + h / 2],
+      [x, y + h], [x + w / 2, y + h], [x + w, y + h],
+    ];
+  }
+
+  /** 依目前開關決定模式列、說明文字與舞台的互動性質 */
+  function syncPreview() {
+    const item = selected >= 0 ? items[selected] : null;
+    const m = effMode(item);
+    const both = !!item && item.censorOn && item.frameOn;
+
+    modes.classList.toggle('show', both);
+    modeC.setAttribute('aria-pressed', String(m === 'censor'));
+    modeF.setAttribute('aria-pressed', String(m === 'frame'));
+
+    stage.classList.toggle('censoring', m === 'censor');
+    stage.classList.toggle('noframe', m !== 'frame');
+    stage.classList.toggle('willcrop', m === 'censor' && !!item && item.frameOn);
+    stage.classList.toggle('clear', m === 'plain' && !!item && item.fitOn);
+
+    syncControls(current());
+    if (current()) layout(current());
+    updateDetail(item);
+  }
+
+  async function drawPreview() {
+    const token = ++previewToken;
+    const item = selected >= 0 ? items[selected] : null;
+    // 讀數、警示、未勾選標示三者一律經由 updateDetail 一起寫，這裡不各清各的——
+    // 手動只清 detail 會讓上一張的警示留在畫面上，而它看起來完全像是這一張的
+    if (!item) {
+      stage.classList.remove('has');
+      pname.textContent = '';
+      updateDetail(null);
+      syncPreview();
+      return;
+    }
+
+    pname.textContent = item.file.name;
+
+    if (item.status === 'error') {
+      stage.classList.remove('has', 'busy');
+      hint.textContent = item.file.name + '：' + item.error;
+      updateDetail(item);
+      syncPreview();
+      return;
+    }
+    if (item.status === 'pending' || !item.measure) {
+      stage.classList.remove('has', 'busy');
+      hint.textContent = '讀取中…';
+      updateDetail(item);
+      return;
+    }
+
+    if (stage.classList.contains('has')) stage.classList.add('busy');
+    pphoto.src = item.thumbUrl;
+    try {
+      await pphoto.decode();
+    } catch {
+      /* 縮圖 URL 一定解得開（加入清單時就驗過），這裡只是保險 */
+    }
+    if (token !== previewToken) return;
+
+    stage.classList.remove('busy');
+    stage.classList.add('has');
+    syncPreview();
+  }
+
+  /**
+   * 預覽區的三個落點，強度由弱到強：
+   *   #detail          中性讀數（幾個遮罩、遮蓋多少）
+   *   #alert           需要人動手看一眼的警示，有底色有圖示
+   *   #stage.unpicked  這張根本不會輸出——講在照片本身上
+   *
+   * 三者一定要在同一個函式裡一起寫，而且每條路徑都得把另外兩個歸零；
+   * 少清一個就會留下上一張的警示，而它看起來完全像是這一張的。
+   */
+  function setAlert(text, bad) {
+    alertEl.hidden = !text;
+    alertEl.classList.toggle('bad', !!bad);
+    alertEl.textContent = '';
+    if (!text) return;
+    alertEl.append(svgIcon(IC.alert), document.createTextNode(text));
+  }
+
+  function updateDetail(item) {
+    const picked = !!item && item.pickOn;
+    stage.classList.toggle('unpicked', !!item && item.status === 'ready' && !picked);
+    offtag.hidden = !(item && item.status === 'ready' && !picked);
+
+    if (!item || item.status !== 'ready') { detail.textContent = ''; setAlert(''); return; }
+    // 沒勾的話就到此為止——遮罩統計對一張不會輸出的圖沒有意義，
+    // 而「不下載」已經寫在照片上了，不必再開一條警示
+    if (!picked) { detail.textContent = ''; setAlert(''); return; }
+    if (!item.censorOn) {
+      detail.textContent = '';
+      setAlert(processed(item) ? '' : '開關都關：這張會原圖原樣轉存');
+      return;
+    }
+    if (item.detect === 'busy') { detail.textContent = '偵測中…'; setAlert(''); return; }
+    if (item.detect !== 'done') { detail.textContent = ''; setAlert(''); return; }
+
+    const n = item.boxes.length;
+    const inf = item.boxes.filter(b => b.inferred).length;
+    const parts = [...new Set(item.boxes.map(b => ({
+      BREAST: '胸', GENITALIA: '私處', BUTTOCKS: '臀', ANUS: '臀',
+    }[b.part] || '其他')))].join('、');
+
+    if (!n) {
+      detail.textContent = '';
+      setAlert('未偵測到任何部位，這張輸出時不會有遮罩，請人工確認', true);
+      return;
+    }
+    let text = `${n} 個遮罩（${parts}）· 遮蓋 ${(item.areaPct * 100).toFixed(1)}%`;
+    if (inf) text += `　含 ${inf} 個推算`;
+    detail.textContent = text;
+    setAlert(item.areaPct > AREA_WARN ? '遮蓋過多，這張可能不能用' : '');
+  }
+
+  // ==========================================================================
+  // 構圖調整的互動（與 index.html 同一套；只在 frame 模式生效）
+  // ==========================================================================
+
+  const ZOOM_MIN  = 1;
+  const ZOOM_MAX  = 8;
+  const ZOOM_STEP = 1.25;
+  const WHEEL_K   = 0.0015;
+
+  let pan = null;
+  let pinch = null;
+  const pointers = new Map();
+
+  const clampZoom = (v, item) => Math.min(ZOOM_MAX, Math.max(minZoom(item), v));
+
+  function toOutput(cx, cy) {
+    const r = stage.getBoundingClientRect();
+    const k = SIZE / r.width;
+    return { x: (cx - r.left - r.width / 2) * k, y: (cy - r.top - r.height / 2) * k };
+  }
+
+  function changed(item) {
+    layout(item);
+    const adj = item.adjust;
+    // 半個輸出像素以內當作沒動：手一抖不該讓整列被標成「已調整」
+    item.moved = Math.abs(adj.z - 1) > 1e-3 || Math.abs(adj.dx) > 0.5 || Math.abs(adj.dy) > 0.5;
+    item.cache = null;
+    // 裁切改變 → 遮罩佔可見區域的比例也跟著變
+    if (item.censorOn && item.detect === 'done') item.areaPct = maskedRatio(item);
+    markRow(item);
+    syncControls(item);
+    updateDetail(item);
+  }
+
+  function reset(item) {
+    item.adjust = { z: 1, dx: 0, dy: 0 };
+    changed(item);
+  }
+
+  function zoomTo(item, next, ax, ay) {
+    const adj = item.adjust;
+    const z = clampZoom(next, item);
+    if (z === adj.z) return;
+    adj.dx = ax - (ax - adj.dx) * (z / adj.z);
+    adj.dy = ay - (ay - adj.dy) * (z / adj.z);
+    adj.z = z;
+    changed(item);
+  }
+
+  function pinchStart(item) {
+    const [a, b] = [...pointers.values()];
+    const m = toOutput((a.x + b.x) / 2, (a.y + b.y) / 2);
+    const adj = item.adjust;
+    return {
+      dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      z: adj.z,
+      ux: (m.x - adj.dx) / adj.z,
+      uy: (m.y - adj.dy) / adj.z,
+    };
+  }
+
+  function startPan(item, cx, cy) {
+    if (!stage.classList.contains('movable')) return;
+    pan = { cx, cy, dx: item.adjust.dx, dy: item.adjust.dy };
+    stage.classList.add('grabbing');
+  }
+
+  zin.addEventListener('click', () => {
+    const it = current();
+    if (it) zoomTo(it, it.adjust.z * ZOOM_STEP, 0, 0);
+  });
+  zout.addEventListener('click', () => {
+    const it = current();
+    if (it) zoomTo(it, it.adjust.z / ZOOM_STEP, 0, 0);
+  });
+  zlevel.addEventListener('click', () => {
+    const it = current();
+    if (it) reset(it);
+  });
+
+  stage.addEventListener('wheel', ev => {
+    const it = current();
+    if (!it || effMode(it) !== 'frame') return;
+    ev.preventDefault();
+    // Firefox 某些設定以「行」為單位回報，換算成像素才不會一格就縮到底
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+    const p = toOutput(ev.clientX, ev.clientY);
+    zoomTo(it, it.adjust.z * Math.exp(-dy * WHEEL_K), p.x, p.y);
+  }, { passive: false });
+
+  // ==========================================================================
+  // 遮罩編輯的互動（與 censor.html 同一套；只在 censor 模式生效）
+  // ==========================================================================
+
+  let drag = null;
+
+  /** 螢幕座標 → 原圖座標。censor 模式下照片鋪滿舞台，換算只是一個比例 */
+  function toImg(ev, item) {
+    const r = stage.getBoundingClientRect();
+    return {
+      x: (ev.clientX - r.left) / r.width * item.measure.w,
+      y: (ev.clientY - r.top) / r.height * item.measure.h,
+    };
+  }
+
+  /** 把手容差用畫布像素換算回原圖座標，圖縮多小都一樣好點 */
+  function hitHandle(p, item) {
+    if (!selectedBox) return null;
+    const r = stage.getBoundingClientRect();
+    const view = r.width / item.measure.w;          // 原圖座標 → 螢幕像素
+    const tol = (HANDLE_PX / boxScale / 2 + 3 / view);
+    const b = selectedBox;
+    const pts = handlePoints(b.x, b.y, b.w, b.h);
+    for (let i = 0; i < pts.length; i++) {
+      if (Math.abs(p.x - pts[i][0]) <= tol && Math.abs(p.y - pts[i][1]) <= tol) return HANDLES[i];
+    }
+    return null;
+  }
+
+  function hitBox(p, item) {
+    // 由後往前找，讓上層的框優先被選到
+    for (let i = item.boxes.length - 1; i >= 0; i--) {
+      const b = item.boxes[i];
+      if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+
+  function afterBoxEdit(item) {
+    item.cache = null;
+    item.areaPct = maskedRatio(item);
+    repaintBoxes(item);
+    markRow(item);
+    updateDetail(item);
+    // 手動增刪最後一個遮罩後，同步更新下載張數及過期的偵測摘要。
+    if (statusEl.textContent.startsWith("偵測完成")) setStatus("");
+    updateGo();
+  }
+
+  stage.addEventListener('pointerdown', ev => {
+    // 縮放按鈕在舞台裡面。不擋的話 setPointerCapture 會把 click 改投給舞台，
+    // 照片沒有可平移餘裕時（完整顯示的 100% 必然如此）按鈕就按不動
+    if (ev.target.closest('#zoombar')) return;
+    const it = current();
+    if (!it) return;
+    const m = effMode(it);
+
+    if (m === 'censor') {
+      if (it.detect !== 'done') return;
+      try { stage.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+      const p = toImg(ev, it);
+      // 把手優先於方塊本身，否則靠邊的把手會被判成「移動」
+      const handle = hitHandle(p, it);
+      if (handle) {
+        const b = selectedBox;
+        drag = { mode: 'resize', box: b, handle,
+                 orig: { x1: b.x, y1: b.y, x2: b.x + b.w, y2: b.y + b.h } };
+        repaintBoxes(it);
+        return;
+      }
+      const hit = hitBox(p, it);
+      if (hit) {
+        selectedBox = hit;
+        drag = { mode: 'move', box: hit, ox: p.x - hit.x, oy: p.y - hit.y };
+      } else {
+        const box = { x: p.x, y: p.y, w: 0, h: 0, cls: 'MANUAL', score: 1, part: 'MANUAL', manual: true };
+        it.boxes.push(box);
+        selectedBox = box;
+        drag = { mode: 'new', box, startX: p.x, startY: p.y };
+      }
+      repaintBoxes(it);
+      return;
+    }
+
+    if (m !== 'frame') return;
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    try { stage.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+    if (pointers.size === 2) {                        // 第二指進來就改判捏合
+      pan = null;
+      stage.classList.remove('grabbing');
+      pinch = pinchStart(it);
+    } else if (pointers.size === 1) {
+      startPan(it, ev.clientX, ev.clientY);
+    }
+  });
+
+  stage.addEventListener('pointermove', ev => {
+    const it = current();
+    if (!it) return;
+    const m = effMode(it);
+
+    if (m === 'censor') {
+      if (it.detect !== 'done') return;
+      if (!drag) {
+        // 沒在拖的時候給游標提示，讓人知道邊角可以拉
+        const p = toImg(ev, it);
+        const h = hitHandle(p, it);
+        pview.style.cursor = h ? CURSORS[h] : (hitBox(p, it) ? 'move' : 'crosshair');
+        return;
+      }
+      const p = toImg(ev, it);
+      if (drag.mode === 'new') {
+        drag.box.x = Math.min(drag.startX, p.x);
+        drag.box.y = Math.min(drag.startY, p.y);
+        drag.box.w = Math.abs(p.x - drag.startX);
+        drag.box.h = Math.abs(p.y - drag.startY);
+      } else if (drag.mode === 'resize') {
+        const o = drag.orig;
+        const h = drag.handle;
+        const cx = v => Math.max(0, Math.min(v, it.measure.w));
+        const cy = v => Math.max(0, Math.min(v, it.measure.h));
+        let { x1, y1, x2, y2 } = o;
+        if (h.includes('n')) y1 = cy(p.y);
+        if (h.includes('s')) y2 = cy(p.y);
+        if (h.includes('w')) x1 = cx(p.x);
+        if (h.includes('e')) x2 = cx(p.x);
+        // 拉過頭讓邊互換時用 min/max 收拾，框不會翻成負的寬高
+        drag.box.x = Math.min(x1, x2);
+        drag.box.y = Math.min(y1, y2);
+        drag.box.w = Math.abs(x2 - x1);
+        drag.box.h = Math.abs(y2 - y1);
+      } else {
+        drag.box.x = Math.max(0, Math.min(p.x - drag.ox, it.measure.w - drag.box.w));
+        drag.box.y = Math.max(0, Math.min(p.y - drag.oy, it.measure.h - drag.box.h));
+      }
+      repaintBoxes(it);
+      return;
+    }
+
+    if (m !== 'frame' || !pointers.has(ev.pointerId)) return;
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+    if (pinch && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const mid = toOutput((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      // 縮放與位移一起算：兩指中點原本壓著的那個點，縮放後仍壓在中點下
+      it.adjust.z  = clampZoom(pinch.z * d / pinch.dist, it);
+      it.adjust.dx = mid.x - pinch.ux * it.adjust.z;
+      it.adjust.dy = mid.y - pinch.uy * it.adjust.z;
+      changed(it);
+      return;
+    }
+    if (pan) {
+      const k = SIZE / stage.getBoundingClientRect().width;
+      it.adjust.dx = pan.dx + (ev.clientX - pan.cx) * k;
+      it.adjust.dy = pan.dy + (ev.clientY - pan.cy) * k;
+      changed(it);
+    }
+  });
+
+  ['pointerup', 'pointercancel'].forEach(type =>
+    stage.addEventListener(type, ev => {
+      const it = current();
+      if (it && effMode(it) === 'censor') {
+        if (!drag) return;
+        // 只是點一下沒拖出範圍、或被拉到幾乎沒有面積的框，都不要留著
+        if (drag.mode !== 'move' && (drag.box.w < 4 || drag.box.h < 4)) {
+          it.boxes = it.boxes.filter(b => b !== drag.box);
+          if (selectedBox === drag.box) selectedBox = null;
+        }
+        drag = null;
+        afterBoxEdit(it);
+        return;
+      }
+      if (!pointers.delete(ev.pointerId)) return;
+      try { stage.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
+      if (pointers.size < 2) pinch = null;
+      if (pointers.size === 0) {
+        pan = null;
+        stage.classList.remove('grabbing');
+        return;
+      }
+      // 捏合放開一指：剩下的那指接手平移，不然圖會卡住
+      const [p] = [...pointers.values()];
+      if (it) startPan(it, p.x, p.y);
+    }));
+
+  stage.addEventListener('dblclick', () => {
+    const it = current();
+    if (it && effMode(it) === 'frame' && it.moved) reset(it);
+  });
+
+  window.addEventListener('keydown', ev => {
+    if (ev.key !== 'Delete' && ev.key !== 'Backspace') return;
+    const it = current();
+    if (!it || effMode(it) !== 'censor' || !selectedBox) return;
+    if (/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    ev.preventDefault();
+    it.boxes = it.boxes.filter(b => b !== selectedBox);
+    // 刪掉推算框之後不能讓它自己長回來，所以記一筆
+    if (selectedBox.inferred) it.inferRejected = true;
+    selectedBox = null;
+    afterBoxEdit(it);
+  });
+
+  modeC.addEventListener('click', () => setMode('censor'));
+  modeF.addEventListener('click', () => setMode('frame'));
+
+  function setMode(m) {
+    const it = selected >= 0 ? items[selected] : null;
+    if (!it || !it.censorOn || !it.frameOn) return;
+    it.mode = m;
+    selectedBox = null;
+    syncPreview();
+  }
+
+  // ==========================================================================
+  // 清單
+  // ==========================================================================
+
+  // Lucide 圖示（https://lucide.dev/icons）。只存 path 資料，外框屬性由 svgIcon 統一補，
+  // 這樣顏色與線寬跟著 .ic 的 CSS 走，不會每個圖示各寫一套。
+  const IC = {
+    grip:   'M9 12h.01M9 5h.01M9 19h.01M15 12h.01M15 5h.01M15 19h.01',
+    check:  'M20 6 9 17l-5-5',
+    alert:  'M12 9v4M12 17h.01'
+          + 'M10.363 3.591 2.257 17.125a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z',
+  };
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function svgIcon(d) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'ic');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+    return svg;
+  }
+
+  function badge(text, cls) {
+    const s = document.createElement('span');
+    s.className = 'badge' + (cls ? ' ' + cls : '');
+    s.textContent = text;
+    return s;
+  }
+
+  /** item → 輸出檔名。整欄重寫時算一次就好，不要每一列各算一次 */
+  function nameMap() {
+    const m = new Map();
+    for (const e of plan().entries) m.set(e.item, e.name);
+    return m;
+  }
+
+  /** 只重畫某一列的文字與標籤，不動 DOM 結構（排序中不能整批重建） */
+  function markRow(item, names) {
+    if (!item.li) return;
+    const map = names || nameMap();
+    const mine = map.get(item);
+
+    // 序號是這一列最該一眼看到的東西——它決定 ZIP 裡的排序。
+    // 序號本身 aria-hidden，所以「不會輸出」這件事必須寫進 li 的 aria-label，
+    // 否則螢幕閱讀器只聽得到檔名，完全感知不到那個視覺上的「–」
+    const ord = [...map.keys()].indexOf(item) + 1;
+    item.ordEl.textContent = ord > 0 ? String(ord).padStart(String(map.size).length, '0') : '–';
+    item.ordEl.classList.toggle('none', ord <= 0);
+    // 「沒被勾」與「壞掉了」在視覺上都是那個 –，但它們是兩件完全不同的事，
+    // 螢幕閱讀器上必須分得出來
+    item.li.setAttribute('aria-label',
+      (ord > 0 ? `第 ${ord} 張，` : (decodable(item) ? '未勾選下載，' : '不會輸出，')) + item.file.name);
+
+    item.dimEl.textContent = (item.file.size / 1024).toFixed(0) + ' KB'
+      + (item.measure ? ` · ${item.measure.w}×${item.measure.h}` : '');
+
+    const tags = item.tagsEl;
+    tags.innerHTML = '';
+    // 檔名可能被截斷顯示，完整值掛 title
+    if (mine) { const b = badge(mine, 'file'); b.title = mine; tags.append(b); }
+    if (item.status === 'pending') tags.append(badge('讀取中'));
+    else if (item.status === 'error') tags.append(badge(item.error, 'bad'));
+    else {
+      if (!processed(item)) tags.append(badge('原圖原樣'));
+      if (item.trim) tags.append(badge('已去' + (item.trim.axis === 'x' ? '左右' : '上下') + '白邊'));
+      if (item.moved) tags.append(badge('已手動調整'));
+      if (item.censorOn) {
+        if (item.detect === 'busy') tags.append(badge('偵測中'));
+        else if (item.detect === 'error') tags.append(badge('偵測失敗', 'bad'));
+        else if (item.detect === 'done') {
+          const n = item.boxes.length;
+          tags.append(n ? badge(n + ' 個遮罩', 'ok') : badge('未偵測', 'bad'));
+          if (n && item.areaPct > AREA_WARN) tags.append(badge('遮蓋 ' + (item.areaPct * 100).toFixed(0) + '%', 'warn'));
+          if (item.boxes.some(b => b.inferred)) tags.append(badge('含推算', 'warn'));
+        }
+      }
+    }
+    if (item.dup) tags.append(badge('重複', 'warn'));
+    // 沒有這個 badge 的話，未勾選的那一列只剩序號的「–」在說話，
+    // 而檔名 badge 也因為 plan() 不編號它而一起消失了
+    if (!item.pickOn && item.status !== 'error') tags.append(badge('不下載'));
+
+    item.pickEl.classList.toggle('on', item.pickOn);
+    item.pickEl.setAttribute('aria-checked', String(item.pickOn));
+    item.pickEl.setAttribute('aria-label',
+      (item.pickOn ? '取消下載 ' : '選取下載 ') + item.file.name);
+    item.pickEl.disabled = !decodable(item);
+    item.li.classList.toggle('off', !item.pickOn);
+
+    item.frameChip.classList.toggle('on', item.frameOn);
+    item.censorChip.classList.toggle('on', item.censorOn);
+    item.frameChip.setAttribute('aria-pressed', String(item.frameOn));
+    item.fitChip.classList.toggle('on', item.fitOn);
+    item.fitChip.setAttribute('aria-pressed', String(item.fitOn));
+    item.fitChip.title = !item.fitOn ? '裁切填滿：照片鋪滿外框（沒套框則維持原比例）'
+      : item.frameOn ? '完整顯示：整張放進框內、空白處留白'
+      : '完整顯示：補成正方形、空白處透明（PNG）';
+    item.censorChip.setAttribute('aria-pressed', String(item.censorOn));
+  }
+
+  function render() {
+    list.innerHTML = '';
+    const names = nameMap();
+    items.forEach((item, i) => {
+      const li = document.createElement('li');
+      li.tabIndex = 0;
+      li.setAttribute('role', 'option');
+      if (i === selected) li.classList.add('sel');
+      li._item = item;
+      item.li = li;
+
+      // 序號：唯讀讀數，不可聚焦、不接指標事件。aria-hidden 是因為
+      // li 的 aria-label 已經念過「第 N 張」，否則數字會被念兩次
+      const lead = document.createElement('div');
+      lead.className = 'lead';
+
+      // 要不要下載。狀態一律由 markRow 從 item.pickOn 同步，不能只在這裡寫死——
+      // 追加檔案與模型載入失敗都會整欄 render() 重建，寫死會讓已取消的勾選復原
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'pick';
+      pick.setAttribute('role', 'checkbox');
+      pick.append(svgIcon(IC.check));
+
+      const ord = document.createElement('span');
+      ord.className = 'ord';
+      ord.setAttribute('aria-hidden', 'true');
+
+      // 把手：唯一的拖曳表面，也是鍵盤重排的入口
+      const grip = document.createElement('button');
+      grip.type = 'button';
+      grip.className = 'grip';
+      grip.title = '拖曳排序（聚焦後可用 ↑↓）';
+      grip.setAttribute('aria-label', '拖曳排序');
+      grip.append(svgIcon(IC.grip));
+
+      // 把手緊鄰核取方塊（兩者都是控制項、同尺寸），序號排最後靠著縮圖——
+      // 它是唯讀讀數，不該被夾在兩顆按鈕中間
+      lead.append(pick, grip, ord);
+      item.ordEl = ord;
+      item.pickEl = pick;
+
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      img.src = item.thumbUrl;
+      img.alt = '';
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const nm = document.createElement('div');
+      nm.className = 'name';
+      nm.textContent = item.file.name;
+      const dim = document.createElement('div');
+      dim.className = 'dim';
+      const tags = document.createElement('div');
+      tags.className = 'tags';
+      meta.append(nm, dim, tags);
+      item.dimEl = dim;
+      item.tagsEl = tags;
+
+      const chips = document.createElement('div');
+      chips.className = 'chips';
+      const fc = document.createElement('button');
+      fc.type = 'button';
+      fc.className = 'chip frame';
+      fc.textContent = '套框';
+      const xc = document.createElement('button');
+      xc.type = 'button';
+      xc.className = 'chip fit';
+      xc.textContent = '完整';
+      const cc = document.createElement('button');
+      cc.type = 'button';
+      cc.className = 'chip censor';
+      cc.textContent = '遮罩';
+      chips.append(fc, cc, xc);
+      item.frameChip = fc;
+      item.fitChip = xc;
+      item.censorChip = cc;
+
+      li.append(lead, img, meta, chips);
+      list.append(li);
+
+      // 點晶片只切開關，不能順便換預覽——那會讓「掃過整欄調開關」變得很煩
+      pick.addEventListener('click', ev => { ev.stopPropagation(); togglePick(item); });
+      fc.addEventListener('click', ev => { ev.stopPropagation(); toggleFrame(item); });
+      xc.addEventListener('click', ev => { ev.stopPropagation(); toggleFit(item); });
+      cc.addEventListener('click', ev => { ev.stopPropagation(); toggleCensor(item); });
+      grip.addEventListener('click', ev => ev.stopPropagation());
+      grip.addEventListener('pointerdown', ev => startSort(ev, li));
+      grip.addEventListener('keydown', ev => gripKey(ev, item));
+
+      li.addEventListener('click', () => select(items.indexOf(item)));
+      li.addEventListener('keydown', ev => {
+        if (ev.target !== li) return;
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); select(Math.min(items.length - 1, items.indexOf(item) + 1)); }
+        if (ev.key === 'ArrowUp')   { ev.preventDefault(); select(Math.max(0, items.indexOf(item) - 1)); }
+        if (ev.key === 'Enter')     select(items.indexOf(item));
+      });
+
+      markRow(item, names);
+    });
+  }
+
+  /** 序號是跟著順序走的，任何一列變動都要整欄重寫 */
+  function renumber() {
+    const names = nameMap();
+    for (const it of items) markRow(it, names);
+  }
+
+  async function select(i) {
+    if (i < 0 || i >= items.length) return;
+    selected = i;
+    selectedBox = null;
+    syncSel();
+    if (items[i].li) items[i].li.focus({ preventScroll: true });
+    await drawPreview();
+  }
+
+  // ==========================================================================
+  // 拖曳排序
+  //
+  // 用 pointer 事件而不是 HTML5 drag-and-drop：drop zone 已經在監聽
+  // dragenter/dragover/drop 收外部檔案，兩套混在一起只能靠
+  // dataTransfer.files 是否為空去分辨，很脆。
+  //
+  // **不使用 setPointerCapture。** 排序過程要把被拖的那個 <li> 搬到別的位置，
+  // 而 Chrome 在元素被重新插入 DOM 時會釋放它的 pointer capture——後續的
+  // pointermove／pointerup 就再也送不到它身上，endSort() 不會執行，
+  // .dragging 與選取狀態就卡在畫面上。改成監聽 window 完全避開這件事。
+  //
+  // 動畫用 FLIP：先量搬動前的版面位置，搬完再量一次，把差值當成起點反推回去
+  // 讓瀏覽器補這段位移。只動 transform，不動 width/height，才不會每格重排版。
+  //
+  // 為什麼不引第三方套件（SortableJS 之類）：這個專案刻意零依賴、零 build，
+  // 連 ZIP 都是手寫的。這裡真正的問題只有「capture 掉了」一個，修掉就好，
+  // 不值得為它多背一個 45KB 的 vendor 檔。
+  // ==========================================================================
+
+  const REORDER_MS = 180;
+  const REORDER_EASE = 'cubic-bezier(.2, .8, .2, 1)';
+  const noMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let sorting = null;
+
+  /** 執行 mutate()，讓其他列用 FLIP 滑到新位置（offsetTop 不受 transform 影響） */
+  function flipRows(mutate, except) {
+    if (noMotion()) { mutate(); return; }
+    const rows = [...list.children].filter(r => r !== except);
+    const before = new Map(rows.map(r => [r, r.offsetTop]));
+    mutate();
+    for (const r of rows) {
+      const dy = before.get(r) - r.offsetTop;
+      if (!dy) continue;
+      r.animate(
+        [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
+        { duration: REORDER_MS, easing: REORDER_EASE },
+      );
+    }
+  }
+
+  function startSort(ev, li) {
+    if (sorting) return;
+    if (ev.button !== undefined && ev.button !== 0) return;
+    ev.preventDefault();
+    sorting = { li, id: ev.pointerId, startY: ev.clientY, shift: 0 };
+    li.classList.add('dragging');
+    list.classList.add('sorting');
+    // 監聽 window 而不是被拖的節點——它待會會被搬走
+    window.addEventListener('pointermove', onSortMove);
+    window.addEventListener('pointerup', endSort);
+    window.addEventListener('pointercancel', endSort);
+  }
+
+  function onSortMove(ev) {
+    if (!sorting || ev.pointerId !== sorting.id) return;
+    ev.preventDefault();
+    const s = sorting;
+    const dy = ev.clientY - s.startY;
+    s.li.style.transform = `translateY(${dy - s.shift}px)`;
+
+    // 用版面座標判斷落點，避開其他列正在跑動畫時量到的中間值
+    const mid = s.li.offsetTop + (dy - s.shift) + s.li.offsetHeight / 2;
+    for (const other of [...list.children]) {
+      if (other === s.li) continue;
+      const om = other.offsetTop + other.offsetHeight / 2;
+      const after = s.li.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
+      if (after ? mid > om : mid < om) {
+        // 搬動會改變自己的版面位置，要把差值補進 shift，手指下的那一列才不會跳
+        const was = s.li.offsetTop;
+        flipRows(() => list.insertBefore(s.li, after ? other.nextSibling : other), s.li);
+        s.shift += s.li.offsetTop - was;
+        s.li.style.transform = `translateY(${dy - s.shift}px)`;
+        renumber();                       // 序號即時跟著跳，這是最直接的落點回饋
+        break;
+      }
+    }
+  }
+
+  function endSort() {
+    if (!sorting) return;
+    const { li } = sorting;
+    sorting = null;
+    window.removeEventListener('pointermove', onSortMove);
+    window.removeEventListener('pointerup', endSort);
+    window.removeEventListener('pointercancel', endSort);
+    list.classList.remove('sorting');
+
+    // 從目前的偏移滑回定位，再拿掉浮起的樣式
+    const from = li.style.transform;
+    li.style.transform = '';
+    if (from && !noMotion()) {
+      li.animate(
+        [{ transform: from }, { transform: 'none' }],
+        { duration: REORDER_MS, easing: REORDER_EASE },
+      ).finished.catch(() => {}).then(() => li.classList.remove('dragging'));
+    } else {
+      li.classList.remove('dragging');
+    }
+    commitOrder();
+  }
+
+  /** 依 DOM 現況回寫 items，並讓 selected 跟著原本那張走 */
+  function commitOrder() {
+    const sel = selected >= 0 ? items[selected] : null;
+    items = [...list.children].map(li => li._item);
+    selected = sel ? items.indexOf(sel) : -1;
+    syncSel();
+    renumber();
+  }
+
+  /** 選取狀態一律由 selected 重新推導，不靠增量維護——那正是它會殘留的原因 */
+  function syncSel() {
+    items.forEach((it, i) => {
+      if (it.li) it.li.classList.toggle('sel', i === selected);
+    });
+  }
+
+  /** 拖曳的鍵盤替代：把手聚焦時用 ↑↓ 搬動這一列 */
+  function gripKey(ev, item) {
+    if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+    ev.preventDefault();
+    const i = items.indexOf(item);
+    const j = i + (ev.key === 'ArrowDown' ? 1 : -1);
+    if (j < 0 || j >= items.length) return;
+
+    // 選取跟著「原本那張照片」走，不是跟著索引走
+    const sel = selected >= 0 ? items[selected] : null;
+    // 搬 DOM 而不是重建，才有得 FLIP，焦點也不會掉
+    flipRows(() => {
+      items.splice(j, 0, items.splice(i, 1)[0]);
+      const ref = ev.key === 'ArrowDown' ? item.li.nextSibling.nextSibling : item.li.previousSibling;
+      list.insertBefore(item.li, ref);
+    });
+    selected = sel ? items.indexOf(sel) : -1;
+    syncSel();
+    renumber();
+    item.li.querySelector('.grip').focus();
+  }
+
+  // ==========================================================================
+  // 開關
+  // ==========================================================================
+
+  /**
+   * 要不要下載。**不清 item.cache**——勾選與否不改變合成結果，
+   * 已經編好的 blob 仍然有效，勾回來時不必重編。
+   */
+  function togglePick(item) {
+    if (!decodable(item)) return;
+    clearUndo();
+    item.pickOn = !item.pickOn;
+    renumber();
+    if (items[selected] === item) syncPreview();
+    updateGo();
+  }
+
+  // 切開關會改到副檔名（原圖原樣那格跟著原圖走），所以整欄的名字都要重算
+  function toggleFrame(item) {
+    clearUndo();
+    item.frameOn = !item.frameOn;
+    item.cache = null;
+    if (item.censorOn && item.detect === 'done') item.areaPct = maskedRatio(item);
+    renumber();
+    if (items[selected] === item) syncPreview();
+    updateGo();
+  }
+
+  // 完整顯示改的是裁切範圍，副檔名與命名不受影響，但遮罩佔比要重算
+  /**
+   * 兩種模式的縮放基準與內容矩形都不同，舊的拖曳位移搬過去會讓照片偏掉。
+   * 切換時一律回到置中、100%——完整顯示的承諾就是上下左右置中
+   */
+  function recenter(item) {
+    item.adjust = { z: 1, dx: 0, dy: 0 };
+    item.moved = false;
+  }
+
+  function toggleFit(item) {
+    clearUndo();
+    item.fitOn = !item.fitOn;
+    recenter(item);
+    item.cache = null;
+    if (item.frameOn && item.censorOn && item.detect === 'done') item.areaPct = maskedRatio(item);
+    renumber();
+    if (items[selected] === item) syncPreview();
+    updateGo();
+  }
+
+  function toggleCensor(item) {
+    clearUndo();
+    item.censorOn = !item.censorOn;
+    item.cache = null;
+    renumber();
+    if (items[selected] === item) syncPreview();
+    updateGo();
+    if (item.censorOn) runDetections();
+  }
+
+  /**
+   * 一鍵：兩個開關各自可以全開或全關。
+   *
+   * 只動**真的需要改變**的項目——無條件重設會把已經編好的 blob 全部丟掉，
+   * 30 張 1000×1000 的 JPEG 重編是實打實的成本。
+   *
+   * 作用域一律是 decodable（所有能處理的照片），三列都一樣——**不跟著勾選縮**。
+   * 跟著縮的話，取消勾選兩張再按「套框全開」，那兩張會被跳過；等使用者把它們
+   * 勾回來，套框是關的，但他記得自己按過全開。固定分母也讓「先整批調好、
+   * 再決定這次帶哪幾張」這個順序能正常運作。
+   *
+   * 分兩層看：一鍵區＝decodable，輸出（plan 的編號、按鈕張數）＝outputtable。
+   * 跨層混用就會出現互相矛盾的數字。
+   */
+  function bulkSet(key, on) {
+    // 任何一鍵動作都讓上一個復原提議失效——否則關掉「全部遮罩」之後再開
+    // 「全部套框」，那顆復原還掛著，看起來像是可以復原套框
+    clearUndo();
+    const changed = items.filter(decodable).filter(it => it[key] !== on);
+    if (!changed.length) return;
+
+    // 關掉「全部遮罩」是三顆 toggle 裡唯一可能造成漏遮的，留一條回頭路。
+    // boxes 與 detect 都沒被動到，所以復原只是把旗標寫回去，不會重跑偵測。
+    const undoable = key === 'censorOn' && !on;
+    const snapshot = undoable ? changed.slice() : null;
+
+    // 勾選不改變合成結果，所以那一列不必作廢快取
+    for (const it of changed) {
+      it[key] = on;
+      if (key !== 'pickOn') it.cache = null;
+      if (key === 'fitOn') recenter(it);
+    }
+    if (key === 'frameOn' || key === 'fitOn') {
+      // 裁切範圍變了，遮罩佔可見區域的比例要跟著重算
+      for (const it of changed) {
+        if (it.censorOn && it.detect === 'done') it.areaPct = maskedRatio(it);
+      }
+    }
+    renumber();
+    syncPreview();
+    updateGo();
+
+    if (undoable) {
+      offerUndo(`已關閉 ${snapshot.length} 張的遮罩`, () => {
+        for (const it of snapshot) { it.censorOn = true; it.cache = null; }
+        renumber();
+        syncPreview();
+        updateGo();
+        setStatus(`已復原 ${snapshot.length} 張的遮罩`, 'done');
+      });
+    }
+    if (key === 'censorOn' && on) runDetections();
+  }
+
+  /**
+   * 一鍵區的狀態。計數仍是權威來源，toggle 的三態是它的視覺形式。
+   *
+   * 用 role="checkbox" 而不是 switch：ARIA 不允許 switch 使用
+   * aria-checked="mixed"，而「部分開啟」在這裡是常態而非例外。
+   */
+  function syncBulk() {
+    // 三列共用同一個分母＝所有能處理的照片。勾選只影響輸出，不影響一鍵的作用域
+    const all = items.filter(decodable);
+    const n = all.length;
+
+    for (const key of Object.keys(bulkCount)) {
+      const on = all.filter(it => it[key]).length;
+      bulkCount[key].innerHTML = n ? `<b>${on}</b> / ${n} 張` : '—';
+      bulkBtns[key].setAttribute('aria-checked',
+        n === 0 || on === 0 ? 'false' : on === n ? 'true' : 'mixed');
+    }
+  }
+
+  // ---- 復原：只有關掉「全部遮罩」用得到 ----
+
+  let pendingUndo = null;
+
+  function offerUndo(text, fn) {
+    setStatus(text, '', true);
+    pendingUndo = fn;
+    undoBtn.hidden = false;
+  }
+
+  function clearUndo() {
+    pendingUndo = null;
+    undoBtn.hidden = true;
+  }
+
+  undoBtn.addEventListener('click', () => {
+    const fn = pendingUndo;
+    clearUndo();
+    if (fn) fn();
+  });
+
+  // 三態 → 兩態：只有「已經全開」才會關掉，全關與混合一律開啟。這是「全選」
+  // 核取方塊的標準語意，也讓原本「按第二次是無操作」的顧慮消失——每一次按下
+  // 都真的改變了什麼
+  for (const key of Object.keys(bulkBtns)) {
+    bulkBtns[key].addEventListener('click', ev =>
+      bulkSet(key, ev.currentTarget.getAttribute('aria-checked') !== 'true'));
+  }
+
+  // ==========================================================================
+  // 偵測排程：只跑開了遮罩、而且還沒偵測過的那幾張
+  // ==========================================================================
+
+  let detecting = false;
+
+  async function runDetections() {
+    if (detecting) return;
+    const pending = () => items.filter(it =>
+      it.censorOn && it.status === 'ready' && it.detect === 'idle');
+    if (!pending().length) return;
+
+    detecting = true;
+    updateGo();
+    try {
+      await ensureModel();
+    } catch {
+      detecting = false;
+      updateGo();
+      return;
+    }
+
+    for (;;) {
+      const queue = pending();
+      if (!queue.length) break;
+      for (let i = 0; i < queue.length; i++) {
+        const it = queue[i];
+        // queue 是進迴圈時的快照。使用者中途按「遮罩全關」的話，繼續偵測
+        // 已經關掉的圖只會讓輸出按鈕多卡好幾分鐘，最後還顯示「完成，共 0 張」
+        if (!it.censorOn) continue;
+        it.detect = 'busy';
+        markRow(it);
+        if (items[selected] === it) updateDetail(it);
+        setStatus(`偵測中 ${i + 1} / ${queue.length}…`);
+        let bmp = null;
+        try {
+          bmp = await loadBitmap(it.file);
+          it.boxes = await detect(bmp, it.inferRejected);
+          it.areaPct = maskedRatio(it);
+          it.detect = 'done';
+          it.cache = null;
+        } catch (err) {
+          it.detect = 'error';
+          it.error = err.message || String(err);
+        } finally {
+          // 逐張釋放，否則一次 30 張高解析度照片會把分頁記憶體吃光
+          if (bmp) bmp.close();
+        }
+        markRow(it);
+        if (items[selected] === it) { updateDetail(it); repaintBoxes(it); }
+      }
+    }
+
+    detecting = false;
+    updateGo();
+    // 偵測本身刻意不看勾選——跳過不勾的會讓它停在 idle，勾回來時沒有人重跑，
+    // 結果是 censorOn 開著卻一個框都沒有的裸圖。但收尾的統計只報會輸出的，
+    // 否則這裡的張數會跟一鍵區與下載按鈕對不上
+    const done = items.filter(it => outputtable(it) && it.censorOn && it.detect === 'done');
+    const zero = done.filter(it => !it.boxes.length).length;
+    setStatus(`偵測完成，共 ${done.length} 張` + (zero ? `，其中 ${zero} 張未偵測到任何部位` : ''),
+              zero ? 'err' : '');
+  }
+
+  // ==========================================================================
+  // 選檔：追加，不是取代
+  // ==========================================================================
+
+  const isImage = f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
+
+  async function accept(fileList) {
+    const files = [...fileList].filter(isImage);
+    if (!files.length) return;
+
+    const seen = new Set(items.map(it => it.file.name + '|' + it.file.size + '|' + it.file.lastModified));
+    const added = [];
+
+    for (const file of files) {
+      const key = file.name + '|' + file.size + '|' + file.lastModified;
+      const item = {
+        file,
+        thumbUrl: URL.createObjectURL(file),
+        pickOn: true,
+        frameOn: true,
+        fitOn: false,
+        censorOn: false,
+        status: 'pending',
+        error: '',
+        measure: null,
+        trim: null,
+        adjust: { z: 1, dx: 0, dy: 0 },
+        moved: false,
+        boxes: [],
+        detect: 'idle',
+        areaPct: 0,
+        inferRejected: false,
+        dup: seen.has(key),
+        mode: 'censor',
+        cache: null,
+        li: null, dimEl: null, tagsEl: null, pickEl: null, frameChip: null, fitChip: null, censorChip: null,
+      };
+      seen.add(key);
+      items.push(item);
+      added.push(item);
+    }
+
+    disarmClear();
+    clearUndo();
+
+    const first = selected < 0;
+    render();
+    updateGo();
+    if (first) await select(0);
+
+    // 量測要解碼原圖，逐張來；順便決定這張到底能不能用
+    for (const item of added) {
+      try {
+        const bmp = await loadBitmap(item.file);
+        item.measure = { w: bmp.width, h: bmp.height, content: contentRect(bmp) };
+        item.trim = item.measure.content.trim;
+        item.status = 'ready';
+        bmp.close();
+      } catch (err) {
+        item.status = 'error';
+        item.error = err.message || String(err);
+      }
+      // 這張能不能輸出決定了整欄的序號，也決定一鍵區計數的分母，
+      // 所以每量好一張就整欄重寫一次，讓數字隨載入進度誠實爬升
+      renumber();
+      updateGo();
+      if (items[selected] === item) await drawPreview();
+    }
+    updateGo();
+    if (items.some(it => it.censorOn)) runDetections();
+  }
+
+  // ==========================================================================
+  // 從 JANコード 匯入 amiami 商品
+  //
+  // 三步：搜尋 → 擷取商品頁 → 取圖片位元組。取到的圖片包成 File 之後交給
+  // 上面那個 accept()，於是雙開關、一鍵區、拖曳排序、序號、量測、遮罩偵測、
+  // 四格輸出矩陣全部原樣繼承。
+  //
+  // 這是刻意的：為網路來源另闢一條入列路徑，等於讓每一條既有不變量都多背
+  // 一個例外。「匯入的圖片可以一鍵套框與一鍵遮罩」因此不是新功能，是同構
+  // 帶來的結果。
+  //
+  // 為什麼非得經過兩個外部代理，見 lib/amiami.js 開頭的三道牆。
+  // ==========================================================================
+
+  /** 已匯入的商品：{gcode, title, explain}。explain 只有規格那一段，見 lib/amiami.js */
+  let products = [];
+  let importing = false;
+  let lastTitle = '';
+
+  const STAGE_LABEL = { search: '搜尋', detail: '擷取商品頁' };
+  const siteLabel = site => (MS.amiami.SITES[site] || {}).label || '';
+
+  /**
+   * 錯誤要說出「哪一站、哪一步」。三種來源：
+   *   site 為某一站   該站這一步失敗（單站錯誤不會單獨浮上來，但保留以防萬一）
+   *   site 為 'all'   三站都失敗，訊息已由 lib 逐站列好
+   *   site 為 'proxy' 代理服務本身出錯，與 amiami 哪一站無關
+   *   site 為 'relay' 查詢中繼的問題（額度、次數上限…），訊息已含先前各站的結果
+   */
+  function describe(err) {
+    const stage = STAGE_LABEL[err.stage];
+    if (!stage) return '匯入失敗：' + (err.message || err);
+    if (err.site === 'all')   return `${stage}失敗（所有站）：${err.message}`;
+    if (err.site === 'proxy' || err.site === 'relay') return `${stage}失敗：${err.message}`;
+    const where = siteLabel(err.site);
+    return `${where ? where + ' ' : ''}${stage}失敗：${err.message || err}`;
+  }
+
+  function impStatus(text, cls) {
+    impMsgEl.textContent = text;
+    impMsgEl.className = cls || '';
+  }
+
+  // 1.10.0 曾讓使用者自己填 jina key 並存在這裡；現在 key 在中繼那邊，留著只是多一份外流的機會
+  try { localStorage.removeItem('ms.jinaKey'); } catch (err) { /* 瀏覽器不允許存取，也就沒有東西要清 */ }
+
+  // ---- 匯入進度：按鈕底部的那條線 ----
+
+  // 三個步驟在同一條線上各自的區間。圖片佔一半——它是實際最花時間的那一段
+  const PHASE = { search: [0, .25], detail: [.25, .5], images: [.5, 1] };
+
+  /** ratio 為 null＝請求送出去了但不知道要多久，改成來回掃而不是編一個百分比 */
+  function prog(step, ratio) {
+    const [a, b] = PHASE[step];
+    const wait = ratio == null;
+    impGo.classList.toggle('wait', wait);
+    if (!wait) {
+      const v = a + (b - a) * Math.max(0, Math.min(1, ratio));
+      impGoBar.style.transform = `scaleX(${v.toFixed(3)})`;
+    }
+  }
+
+  // amiami 掛著 Cloudflare，撞上「Just a moment…」時會短暫重抓、再不行就換站。
+  // 每一步都要看得出正在哪一站，沒有回饋會被當成當掉。
+  // 每一段各自知道自己是誰，所以由呼叫端把 step 綁進去
+  const STEP_TEXT = { search: '搜尋中', detail: '擷取商品頁' };
+  const importOpts = step => ({
+    onWait: (site, n, total) => { prog(step, n / total); impStatus(`${siteLabel(site)} 驗證中，重試 ${n} / ${total}`); },
+    // jp 是預設來源，只有換到備援站時才特別說「改試」。不寫「jp 取不到」——
+    // jp 也可能是明確查無才換站的，那不是取不到
+    onSite: site => {
+      prog(step, null);
+      impStatus(site === 'jp' ? `${STEP_TEXT[step]}（${siteLabel(site)}）`
+                              : `${STEP_TEXT[step]}：改試 ${siteLabel(site)}`);
+    },
+  });
+
+  /** 忙／不忙的唯一開關；不忙時順手把進度線歸位 */
+  function setImporting(on) {
+    importing = on;
+    impGo.disabled = on;
+    janEl.disabled = on;
+    impGo.classList.toggle('busy', on);
+    impGoLabel.textContent = on ? '匯入中' : '匯入';
+    if (!on) {
+      impGo.classList.remove('wait');
+      impGoBar.style.transform = 'scaleX(0)';
+    }
+    updateGo();
+  }
+
+  async function runImport() {
+    if (busy || importing) return;
+    const jan = janEl.value.trim();
+    if (!jan) { impStatus('請先輸入 JANコード', 'err'); janEl.focus(); return; }
+
+    setImporting(true);
+    hidePicks();
+    try {
+      impStatus('搜尋中');
+      prog('search', null);
+      const { hits, attempts } = await MS.amiami.searchByJan(jan, importOpts('search'));
+      if (!hits.length) {
+        // 至少有一站明確說了查無；其餘站若是取不到，一併說出來，
+        // 否則使用者會以為三站都查過了
+        const failed = attempts.filter(a => !a.none).map(a => siteLabel(a.site));
+        impStatus(`查無 ${jan} 的商品` + (failed.length ? `（${failed.join('、')} 無法取得，未能確認）` : ''), 'err');
+        return;
+      }
+      if (hits.length === 1) { await importProduct(hits[0].gcode); return; }
+      // 同一個 JAN 可能對應予約／再販／中古。自動挑一筆的話，使用者要到
+      // 上架之後才會發現拿錯了商品——所以一律讓人選
+      showPicks(hits);
+      impStatus(`找到 ${hits.length} 筆，點選要匯入的那一筆`);
+    } catch (err) {
+      impStatus(describe(err), 'err');
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function pickProduct(gcode) {
+    if (busy || importing) return;
+    setImporting(true);
+    hidePicks();
+    try { await importProduct(gcode); }
+    catch (err) { impStatus(describe(err), 'err'); }
+    finally { setImporting(false); }
+  }
+
+  /** 呼叫端負責 setImporting 的開關 */
+  async function importProduct(gcode) {
+    impStatus('擷取商品頁');
+    prog('detail', null);
+    const p = await MS.amiami.loadProduct(gcode, importOpts('detail'));
+
+    prog('images', 0);
+    impStatus(`0 / ${p.imageUrls.length}`);
+    const { files, errors } = await MS.amiami.fetchImages(p.imageUrls, {
+      concurrency: 4,
+      onProgress: (done, total) => { prog('images', done / total); impStatus(`${done} / ${total}`); },
+    });
+    if (!files.length) {
+      throw new Error('圖片全部下載失敗' + (errors[0] ? `（${errors[0].message}）` : ''));
+    }
+
+    // 內文擷取與圖片下載互相獨立——只拿到圖也是有用的結果
+    products.push({ gcode, site: p.site, title: p.title, explain: p.explain });
+    renderExplain();
+    showName(p.title);
+
+    await accept(files);
+
+    const bad    = errors.length ? `，${errors.length} 張失敗` : '';
+    const noText = p.explain.length ? '' : '，未取得內文';
+    const from   = p.site === 'jp' ? '' : `（來源：${siteLabel(p.site)}）`;
+    const partial = errors.length || !p.explain.length;
+    impStatus(`已匯入 ${files.length} 張${bad}${noText}${from}`, partial ? 'err' : 'done');
+  }
+
+  function hidePicks() {
+    picksEl.hidden = true;
+    picksEl.innerHTML = '';
+  }
+
+  /**
+   * 每個名稱切成 [共同前綴, 這筆獨有的部分, 共同後綴]。
+   * 候選的名稱通常大同小異（`【あみあみ限定特典】勝利の女神…` 對 `勝利の女神…`），
+   * 讓人自己逐字比對兩行長字串是在考眼力——把不同的那段標出來就好。
+   * 名稱完全相同時中間段都是空的，此時能分辨的只剩代碼、價格與狀態。
+   */
+  function splitDistinct(names) {
+    if (names.length < 2) return names.map(n => ['', n, '']);
+    let pre = names[0], suf = names[0];
+    for (const n of names) {
+      while (!n.startsWith(pre)) pre = pre.slice(0, -1);
+      while (!n.endsWith(suf)) suf = suf.slice(1);
+    }
+    return names.map(n => {
+      const a = pre.length;
+      const b = Math.max(a, n.length - suf.length);
+      return [n.slice(0, a), n.slice(a, b), n.slice(b)];
+    });
+  }
+
+  function showPicks(hits) {
+    picksEl.innerHTML = '';
+    const parts = splitDistinct(hits.map(h => h.name || h.gcode));
+    hits.forEach((h, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cand';
+
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      // 候選縮圖也走代理：直接打 img.amiami.jp／img.amiami.com 會遇上 Cloudflare 挑戰
+      if (h.thumb) img.src = MS.amiami.weservUrl(h.thumb);
+
+      const body = document.createElement('span');
+      const name = document.createElement('span');
+      name.className = 'cn';
+      const [pre, mid, suf] = parts[i];
+      name.append(pre);
+      if (mid && pre + suf) {                  // 只有一部分不同時才標；整段都不同就不標
+        const m = document.createElement('mark');
+        m.textContent = mid;
+        name.append(m);
+      } else {
+        name.append(mid);
+      }
+      name.append(suf);
+
+      // 名稱一樣的時候，這一行是唯一分得出來的地方
+      const meta = document.createElement('span');
+      meta.className = 'cm';
+      const gc = document.createElement('span');
+      gc.className = 'gc';
+      gc.textContent = h.gcode;
+      meta.append(gc);
+      if (h.price) {
+        const pr = document.createElement('span');
+        pr.className = 'pr';
+        pr.textContent = `¥${h.price}`;
+        if (h.off) {
+          const off = document.createElement('small');
+          off.textContent = `${h.off}% off`;
+          pr.append(off);
+        }
+        meta.append(pr);
+      }
+      // 同一件商品常有新品與中古兩筆，名稱一模一樣。不標出來就只能瞎猜
+      const tags = [];
+      if (h.preowned) tags.push('中古');
+      if (h.unavailable && h.status) tags.push(h.status);
+      for (const t of tags) {
+        const e = document.createElement('em');
+        e.className = 'ptag';
+        e.textContent = t;
+        meta.append(e);
+      }
+      body.append(name, meta);
+
+      const go = document.createElement('span');
+      go.className = 'go';
+      go.setAttribute('aria-hidden', 'true');
+      go.textContent = '匯入這筆';
+
+      b.append(img, body, go);
+      b.setAttribute('aria-label', `匯入 ${h.name || h.gcode}（${h.gcode}${h.price ? '，¥' + h.price : ''}${tags.length ? '，' + tags.join('、') : ''}）`);
+      b.addEventListener('click', () => pickProduct(h.gcode));
+      picksEl.append(b);
+    });
+    // 列了候選卻沒有退路，等於逼使用者一定要挑一個
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'cand-cancel';
+    cancel.textContent = '取消，都不是';
+    cancel.addEventListener('click', () => { hidePicks(); impStatus(''); });
+    picksEl.append(cancel);
+    picksEl.hidden = false;
+  }
+
+  function showName(title) {
+    lastTitle = title || '';
+    impNameEl.hidden = !lastTitle;
+    if (lastTitle) impNameEl.querySelector('.t').textContent = lastTitle;
+    // 它所屬的那張卡的可見性由 updateGo 統一決定——這裡不呼叫的話，
+    // 匯入拿到名稱時卡片不會跟著打開
+    updateGo();
+  }
+
+  // 不自動覆蓋——使用者可能已經自己打了名字
+  useNameBtn.addEventListener('click', () => {
+    if (!lastTitle) return;
+    oname.value = sanitize(lastTitle);
+    renumber();
+    oname.focus();
+  });
+
+  /** 面板上看到的與「複製全部」拿到的是同一份文字 */
+  function explainText() {
+    const withText = products.filter(p => p.explain && p.explain.length);
+    if (!withText.length) return '';
+    return withText.map(p => p.explain
+      .map(s => (s.heading ? s.heading + '\n' : '') + s.body)
+      .join('\n\n')
+    ).join('\n\n' + '─'.repeat(24) + '\n\n');
+  }
+
+  function renderExplain() {
+    expBody.innerHTML = '';
+    if (!products.length) { expanel.hidden = true; return; }
+    expanel.hidden = false;
+
+    for (const p of products) {
+      const box = document.createElement('div');
+      box.className = 'exp-item';
+
+      if (!p.explain.length) {
+        const n = document.createElement('div');
+        n.className = 'exp-none';
+        n.textContent = '未取得內文（圖片不受影響）';
+        box.append(n);
+      } else {
+        // 備援站的規格不是日文原文。對得上對照表的行已轉成 amiami.jp 的寫法（lib/spec-ja.js），
+        // 對不上的行保留英文——不做機器翻譯，譯文會被當成原文貼上架。
+        // 所以要在畫面上講清楚——但這行只給人看，不進「複製全部」
+        if (p.site && p.site !== 'jp') {
+          const src = document.createElement('div');
+          src.className = 'exp-src';
+          const conv = p.explain.find(s => s.original);
+          src.textContent = !conv
+            ? `來源：${siteLabel(p.site)}・非日文原文`
+            : `來源：${siteLabel(p.site)}・已依對照表轉為日文` +
+              (conv.kept ? `，${conv.kept} 行對不上、保留英文（底色標出），貼上前請確認` : '');
+          box.append(src);
+        }
+        // 一個商品現在只會有「製品仕様」一段，但仍照陣列走——挑哪幾段是
+        // lib/amiami.js 的事，這裡不預設它一定只有一個
+        for (const s of p.explain) {
+          if (s.heading) {
+            const h = document.createElement('div');
+            h.className = 'exp-h';
+            h.textContent = s.heading;
+            box.append(h);
+          }
+          const b = document.createElement('p');
+          b.className = 'exp-b';
+          if (s.lines) {
+            // 逐行組回去，保留英文的行包一層標出來；文字內容與 s.body 完全相同
+            s.lines.forEach((l, i) => {
+              if (i) b.append('\n');
+              if (l.ok) { b.append(l.text); return; }
+              const en = document.createElement('span');
+              en.className = 'exp-en';
+              en.textContent = l.text;
+              b.append(en);
+            });
+          } else {
+            b.textContent = s.body;
+          }
+          box.append(b);
+          if (s.original) {
+            const d = document.createElement('details');
+            d.className = 'exp-orig';
+            const sum = document.createElement('summary');
+            sum.textContent = '英文原文';
+            const o = document.createElement('p');
+            o.className = 'exp-b';
+            o.textContent = (s.original.heading ? s.original.heading + '\n' : '') + s.original.body;
+            d.append(sum, o);
+            box.append(d);
+          }
+        }
+      }
+      expBody.append(box);
+    }
+
+    expCopy.disabled = !explainText();
+  }
+
+  expCopy.addEventListener('click', async () => {
+    const txt = explainText();
+    if (!txt) return;
+    const restore = () => setTimeout(() => { expCopy.textContent = '複製全部'; }, 1400);
+    try {
+      await navigator.clipboard.writeText(txt);
+      expCopy.textContent = '已複製';
+    } catch (err) {
+      expCopy.textContent = '複製失敗';
+    }
+    restore();
+  });
+
+  impGo.addEventListener('click', runImport);
+  janEl.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') { ev.preventDefault(); runImport(); }
+  });
+
+  function clearAll() {
+    clearUndo();
+    for (const it of items) URL.revokeObjectURL(it.thumbUrl);
+    items = [];
+    selected = -1;
+    selectedBox = null;
+    previewToken++;
+    list.innerHTML = '';
+    stage.classList.remove('has', 'busy', 'movable', 'framing', 'grabbing');
+    hint.textContent = '尚未選擇照片';
+    pname.textContent = '';
+    updateDetail(null);
+    setStatus('');
+    // 清空是整個重來，JAN 也一起——留著上一個商品的號碼只會在下一次匯入時
+    // 讓人以為那是自己剛貼的
+    janEl.value = '';
+    // 清空是「整個重來」。匯入來的內文屬於那些已經被丟掉的照片，留著只會
+    // 讓下一批輸出莫名其妙夾帶上一個商品的說明
+    products = [];
+    renderExplain();
+    showName('');
+    impStatus('');
+    hidePicks();
+    syncPreview();
+    updateGo();
+  }
+
+  // 清空丟掉的是全部遮罩編輯與構圖調整，可能是半小時的工作，所以要確認。
+  // 用兩段式按鈕而不是 confirm()——原生對話框會擋住整個分頁的事件迴圈。
+  //
+  // 沒有逾時：倒數是看不見的，使用者停下來想一下就被靜默解除。改成一定要
+  // 明確選一邊，並提供取消這條退出路徑。
+  function disarmClear() {
+    if (!clearBtn.classList.contains('arm')) return;
+    clearBtn.classList.remove('arm');
+    cancelBtn.hidden = true;
+    updateGo();
+  }
+
+  clearBtn.addEventListener('click', () => {
+    if (!items.length) return;
+    if (clearBtn.classList.contains('arm')) {
+      disarmClear();
+      clearAll();
+      return;
+    }
+    clearBtn.classList.add('arm');
+    clearText.textContent = `確定清空 ${items.length} 張`;
+    cancelBtn.hidden = false;
+  });
+
+  cancelBtn.addEventListener('click', disarmClear);
+  window.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') disarmClear();
+  });
+
+  drop.addEventListener('click', () => { if (fileOk) picker.click(); });
+  picker.addEventListener('change', () => {
+    if (picker.files.length) accept(picker.files);
+    picker.value = '';                       // 同一批再選一次也要能觸發 change
+  });
+  ['dragenter', 'dragover'].forEach(e =>
+    drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('hot'); }));
+  ['dragleave', 'drop'].forEach(e =>
+    drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('hot'); }));
+  drop.addEventListener('drop', ev => {
+    if (fileOk && ev.dataTransfer.files.length) accept(ev.dataTransfer.files);
+  });
+
+  oname.addEventListener('input', renumber);
+
+  // ==========================================================================
+  // 輸出
+  // ==========================================================================
+
+  go.addEventListener('click', async () => {
+    if (busy || detecting) return;
+    const { folder, entries } = plan();
+    if (!entries.length) return;
+
+    busy = true;
+    updateGo();
+
+    const out = [];
+    let failed = 0;
+
+    for (let i = 0; i < entries.length; i++) {
+      const { item, name } = entries[i];
+      setStatus(`輸出中 ${i + 1} / ${entries.length}…`);
+      try {
+        let bytes;
+        if (!processed(item)) {
+          // 兩個開關都關：原始位元組原樣，不解碼也不重新編碼。
+          // 這是四種組合裡唯一無損的一格，重編只會白白掉畫質。
+          bytes = new Uint8Array(await item.file.arrayBuffer());
+        } else {
+          const blob = item.cache ? item.cache.blob : await compose(item);
+          item.cache = { blob };
+          bytes = new Uint8Array(await blob.arrayBuffer());
+        }
+        out.push({ name, bytes });
+      } catch (err) {
+        failed++;
+        item.status = 'error';
+        item.error = err.message || String(err);
+        markRow(item);
+      }
+    }
+
+    // ZIP 裡只有圖片。商品說明留在面板上讓人複製——它會被貼進賣場的欄位，
+    // 從 ZIP 裡撈一個 .txt 出來再開起來看反而多繞一圈
+    if (!out.length) {
+      setStatus('全部輸出失敗', 'err');
+    } else if (out.length === 1) {
+      // 單張不多包一層 ZIP，也就沒有資料夾
+      download(new Blob([out[0].bytes]), out[0].name, 30000);
+      setStatus('已下載 1 張' + (failed ? `，${failed} 張失敗` : ''), failed ? 'err' : 'done');
+    } else {
+      setStatus('打包中…');
+      const files = out.map(e => ({ name: folder + '/' + e.name, bytes: e.bytes }));
+      const zip = makeZip(files);
+      const zipFile = folder + '.zip';
+      download(zip, zipFile, 30000);
+      const mb = (zip.size / 1048576).toFixed(1);
+      setStatus(`已打包 ${out.length} 張 · ${zipFile}（${mb} MB）` +
+                (failed ? `，${failed} 張失敗` : ''),
+                failed ? 'err' : 'done');
+    }
+
+    busy = false;
+    updateGo();
+  });
+
+  function updateGo() {
+    const ready = items.filter(outputtable);
+    // 數的是**效果**不是意圖：開了遮罩但一個部位都沒抓到的那張，輸出時
+    // 其實沒有任何遮罩。把它算進來就是一個灌水的保證
+    const withCensor = ready.filter(it => it.censorOn && it.boxes.length > 0).length;
+
+    syncBulk();
+
+    // 沒照片時整批套用、輸出命名、清空都無事可做。與其擺一排停用的控制項，
+    // 不如連同它們所屬的整張卡收起來，讓選檔與匯入是這一欄唯一的兩個動作
+    const empty = !items.length;
+    namingEl.hidden = empty;
+    bulkEl.hidden = empty;
+    clearBtn.hidden = empty;
+    cardList.hidden = empty;
+    // 匯入拿到了商品名稱但一張圖都沒成功時，那個名稱仍然有用（可以拿去命名），
+    // 所以這張卡的條件是「兩個內容都空」而不是「沒照片」
+    cardOutput.hidden = namingEl.hidden && impNameEl.hidden;
+    if (empty) cancelBtn.hidden = true;
+
+    clearBtn.disabled = empty;
+    if (!clearBtn.classList.contains('arm')) {
+      clearText.textContent = items.length ? `清空 (${items.length})` : '清空';
+    }
+    for (const b of Object.values(bulkBtns)) b.disabled = empty;
+
+    go.disabled = busy || detecting || importing || !ready.length;
+    if (!items.length) { go.textContent = '選擇照片'; return; }
+    if (importing)     { go.textContent = '匯入中…'; return; }
+    if (detecting)     { go.textContent = '偵測中…'; return; }
+    // 「一張都沒勾」與「連一張能處理的都沒有」是兩回事，前者一鍵就能救
+    if (!ready.length) {
+      go.textContent = items.some(decodable) ? '未勾選任何照片' : '沒有可輸出的照片';
+      return;
+    }
+
+    // 含遮罩張數是下載前的最後一道回饋——一鍵可以把整批關掉，逐張也可能關過頭
+    const tail = withCensor ? `（${withCensor} 張含遮罩）` : '';
+    go.textContent = ready.length > 1
+      ? `打包下載 ${ready.length} 張${tail}`
+      : `下載 1 張${tail}`;
+  }
+
+  /** 任何新的狀態訊息都會撤掉待復原的提議——除非明講要留著 */
+  function setStatus(text, cls, keepUndo) {
+    statusEl.textContent = text;
+    statusEl.className = cls || '';
+    if (!keepUndo) clearUndo();
+  }
+
+  // ==========================================================================
+  // 啟動
+  // ==========================================================================
+
+  if (!fileOk) {
+    gate.classList.add('show');
+    drop.classList.add('off');
+    drop.disabled = true;
+    drop.querySelector('strong').textContent = '請改用本機 server 開啟這一頁';
+    drop.querySelector('small').textContent = 'file:// 下外框與偵測模型都載不進來';
+  }
+
+  syncPreview();
+  updateGo();
+})();
+</script>
+</body>
+</html>

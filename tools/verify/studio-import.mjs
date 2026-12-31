@@ -22,6 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const FIX = path.join(HERE, 'fixtures');
 const PORT = 3114;
+const studioFile = process.argv.includes("--legacy") ? "studio-legacy.html" : "studio.html";
 
 const MIME = {
   '.css': 'text/css; charset=utf-8',
@@ -132,7 +133,7 @@ async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, o
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } } });
   });
   if (oldKey) await page.addInitScript(k => localStorage.setItem('ms.jinaKey', k), oldKey);
-  await page.goto(`http://localhost:${PORT}/studio.html`);
+  await page.goto(`http://localhost:${PORT}/${studioFile}`);
   const atLoad = { calls: jinaCalls.length, key: await page.evaluate(() => localStorage.getItem('ms.jinaKey')) };
   // 狀態列是一行會被覆寫的文字；中途的「改試…」只能靠觀察者收集
   await page.evaluate(() => {
@@ -361,7 +362,7 @@ console.log('\n多筆候選：手機寬度');
     status: 200, headers: { 'access-control-allow-origin': '*' }, body: fixture('search-two-bonus.md'),
   }));
   await page.route('https://images.weserv.nl/**', r => r.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG }));
-  await page.goto(`http://localhost:${PORT}/studio.html`);
+  await page.goto(`http://localhost:${PORT}/${studioFile}`);
   await page.fill('#jan', JAN);
   await page.click('#imp-go');
   await page.waitForSelector('#imp-picks .cand');
