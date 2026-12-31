@@ -16,7 +16,7 @@ const errors = []
 let browser
 try {
   browser = await chromium.launch()
-  for (const width of [1366, 390, 320]) {
+  for (const width of [1366, 768, 390, 320]) {
     const mobile = width < 960
     const page = await browser.newPage({
       hasTouch: mobile, isMobile: mobile, viewport: { width, height: mobile ? 844 : 900 },

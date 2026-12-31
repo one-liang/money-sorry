@@ -48,6 +48,8 @@ npm ci --prefix tools/verify
 cd tools/verify && npx playwright install chromium-headless-shell && cd ../..
 npm run verify:ui      # 在 /money-sorry/ 子路徑驗證 dist，合成圖與本機 ONNX
 npm run verify:controlled  # 另跑受控命中、零命中與操作流程，不執行 ONNX
+npm run verify:theme       # 四種寬度，明暗、偏好、原圖檢視與實際對比
+npm run verify:privacy     # 本機合成圖及 ZIP、靜態資源界線與攔截器反向驗證
 ```
 
 `src/` 是 Vue 3 與 TypeScript 介面原始碼。Tailwind CSS 只用於 Studio，按鈕採 [shadcn-vue Button](https://github.com/unovue/shadcn-vue/tree/dev/apps/v4/registry/new-york-v4/ui/button) 的本機原始碼和授權，透過 Reka UI 運作。影像、JAN、排序與檔案生命週期留在 `studio.html`。修改介面後須將重建的 `studio-ui/` 一起提交，讓根目錄靜態服務取得同一版。不要手改編譯檔。發行用的 `dist/` 收錄三頁、本機資源及 `.nojekyll`，不含 Worker 與測試相片。
@@ -71,6 +73,8 @@ npm run verify:controlled  # 另跑受控命中、零命中與操作流程，不
 照片依然只在瀏覽器內處理，不會上傳到任何地方——變的只是「網頁本身」來自 GitHub 而非磁碟。`test/` 已被 `.gitignore` 排除，測試素材不會被公開。
 
 ## 使用方式（遮罩＋套框，`studio.html`）
+
+右上角可選跟隨系統、淺色或暗色。瀏覽器只記住顯示偏好，禁止儲存時仍可在當頁切換。手機可從下方跳到預覽，用縮圖換圖。按「查看原圖」會顯示未加工、未遮罩的來源，按「回到預覽」繼續調整。原圖對照不會更動下載設定。
 
 手機加入照片後，用底部的「照片清單」和「預覽與下載」切換位置。預覽標題旁可以逐張前進或後退，數字代表清單位置，包含未勾選的照片。下載按鈕只計入實際輸出的照片。
 

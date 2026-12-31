@@ -1,0 +1,111 @@
+// 以建置後 DOM 取實際顏色，另檢查系統偏好、原圖對照和目前照片的工具。
+import { strict as assert } from 'node:assert'
+import { Buffer } from 'node:buffer'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import { guardStudio } from './studio-boundary.mjs'
+
+function luminance(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).map(n => {
+    const c = Number(n) / 255
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4
+  })
+  return .2126 * r + .7152 * g + .0722 * b
+}
+const server = await preview({ base: '/money-sorry/', preview: { host: '127.0.0.1', port: 4155, strictPort: true } })
+const base = server.resolvedUrls.local[0]
+let browser
+try {
+  browser = await chromium.launch()
+  for (const width of [320, 390, 768, 1366]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: 'light',
+      isMobile: width < 960, hasTouch: width < 960, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    const guard = await guardStudio(context, base)
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    let errors = 0
+    page.on('pageerror', () => errors++)
+    await page.goto(base + 'studio.html')
+    await page.waitForSelector('html[data-theme=light]')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.waitForSelector('html[data-theme=dark]')
+    await page.selectOption('#theme', 'light')
+    await page.reload()
+    await page.waitForSelector('html[data-theme=light]')
+    assert.equal(await page.inputValue('#theme'), 'light')
+    const data = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 500
+      canvas.height = 600
+      canvas.getContext('2d').fillRect(15, 40, 470, 520)
+      return canvas.toDataURL().split(',')[1]
+    })
+    await page.setInputFiles('#picker', [1, 2].map(n => ({ name: '合成圖' + n + '.png',
+      buffer: Buffer.from(data, 'base64'), mimeType: 'image/png' })))
+    await page.waitForSelector('#stage.has')
+    await page.waitForSelector('#go:enabled')
+    const click = s => width < 960 ? page.tap(s) : page.click(s)
+    if (width < 960) {
+      await click('.strip button:nth-child(2)')
+      await page.waitForSelector('#list li:nth-child(2)[aria-current=true]')
+      await click('.strip button:first-child')
+    }
+    await click('#zin')
+    await click('#compare')
+    await page.waitForSelector('#stage[inert]', { state: 'attached' })
+    assert(!(await page.isVisible('#stage')))
+    assert(await page.isVisible('.original'))
+    for (const scheme of ['light', 'dark']) {
+      await page.selectOption('#theme', scheme)
+      await page.waitForSelector('html[data-theme=' + scheme + ']')
+      await page.press('#compare', 'Enter')
+      assert.equal(await page.innerText('#zlevel'), '125%')
+      assert(!(await page.isVisible('.original')))
+      await click('#quick-frame')
+      assert.equal(await page.getAttribute('#list .frame', 'aria-pressed'), 'false')
+      await click('#quick-frame')
+      await click('#imp-go')
+      await page.waitForSelector('#imp-msg.err')
+      await page.press('#theme', 'Tab')
+      assert(await page.evaluate(() => document.activeElement.id === 'drop' &&
+        getComputedStyle(document.activeElement).outlineWidth === '3px'))
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      const pairs = await page.evaluate(() => {
+        const color = (selector, prop = 'color') => getComputedStyle(document.querySelector(selector))[prop]
+        const surface = color('.panel', 'backgroundColor')
+        const bg = selector => color(selector, 'backgroundColor')
+        return [
+          ['正文', color('.panel h2'), surface],
+          ['次要', color('#list .sel .dim'), bg('#list .sel')],
+          ['工具', color('#quick-frame'), bg('#quick-frame')],
+          ['下載', color('#go'), bg('#go')],
+          ['錯誤', color('#imp-msg'), surface],
+          ['勾選圖示', color('#list .pick.on .ic'), bg('#list .pick.on'), 3],
+          ['輸入框', color('#jan', 'borderTopColor'), surface, 3],
+          ['焦點', color('#drop', 'outlineColor'), surface, 3],
+          ['目前列', color('#list .sel', 'borderLeftColor'), bg('#list .sel'), 3],
+          ['核取方塊', color('.tg[aria-checked=false]', 'borderTopColor'), bg('#bulk'), 3],
+          ...(innerWidth < 960 ? [['跳轉連結', color('.jump a'), bg('.jump')]] : []),
+        ]
+      })
+      for (const [label, fg, bg, min = 4.5] of pairs) {
+        const a = luminance(fg), b = luminance(bg)
+        const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+        console.log(width, scheme, label, fg, bg, ratio.toFixed(2), min)
+        assert(ratio >= min)
+      }
+      await click('#compare')
+    }
+    await click('#compare')
+    await page.selectOption('#theme', 'system')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.waitForSelector('html[data-theme=light]')
+    assert.equal(errors, 0)
+    guard.verify()
+    await context.close()
+    console.log('✓', width)
+  }
+} finally {
+  await browser?.close()
+  await server.close()
+}

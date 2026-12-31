@@ -1201,6 +1201,7 @@ window.startStudio = function (publish, position) {
   });
 
   stage.addEventListener('wheel', ev => {
+    if (ev.target.closest('#zoombar')) return;
     const it = current();
     if (!it || effMode(it) !== 'frame') return;
     ev.preventDefault();
@@ -1398,7 +1399,8 @@ window.startStudio = function (publish, position) {
       if (it) startPan(it, p.x, p.y);
     }));
 
-  stage.addEventListener('dblclick', () => {
+  stage.addEventListener('dblclick', ev => {
+    if (ev.target.closest('#zoombar')) return;
     const it = current();
     if (it && effMode(it) === 'frame' && it.moved) reset(it);
   });
@@ -1590,8 +1592,7 @@ window.startStudio = function (publish, position) {
     items.forEach((item, i) => {
       const li = document.createElement('li');
       li.tabIndex = 0;
-      li.setAttribute('role', 'option');
-      li.setAttribute('aria-selected', String(i === selected));
+      li.setAttribute('aria-current', String(i === selected));
       if (i === selected) li.classList.add('sel');
       li._item = item;
       item.li = li;
@@ -1816,12 +1817,19 @@ window.startStudio = function (publish, position) {
   }
 
   /** 選取狀態一律由 selected 重新推導，不靠增量維護——那正是它會殘留的原因 */
+  function publishSelection() {
+    position(selected, items.map(item => ({
+      url: item.thumbUrl, name: item.file.name, ready: decodable(item),
+      frame: item.frameOn, censor: item.censorOn,
+    })));
+  }
+
   function syncSel() {
-    position(selected);
+    publishSelection();
     items.forEach((it, i) => {
       if (it.li) {
         it.li.classList.toggle('sel', i === selected);
-        it.li.setAttribute('aria-selected', String(i === selected));
+        it.li.setAttribute('aria-current', String(i === selected));
       }
     });
   }
@@ -2652,7 +2660,7 @@ window.startStudio = function (publish, position) {
       masked: ready.filter(it => it.censorOn && it.boxes.length).length,
       busy, detecting, importing,
     });
-    position(selected);
+    publishSelection();
     // 沒照片時整批套用、輸出命名、清空都無事可做。與其擺一排停用的控制項，
     // 不如連同它們所屬的整張卡收起來，讓選檔與匯入是這一欄唯一的兩個動作
     const empty = !items.length;
@@ -2691,7 +2699,13 @@ window.startStudio = function (publish, position) {
   syncPreview();
   updateGo();
 
-  return { bulkSet, save, step: by => select(selected + by, false) };
+  function toggle(tool) {
+    const it = current();
+    if (!it || !decodable(it)) return;
+    if (tool === 'frame') toggleFrame(it);
+    else if (tool === 'censor') toggleCensor(it);
+  }
+  return { bulkSet, toggle, save, step: by => select(selected + by, false) };
 };
 </script>
 <script src="./studio-ui/studio.js"></script>

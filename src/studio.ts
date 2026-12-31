@@ -17,13 +17,21 @@ export interface Summary extends Batch {
   detecting: boolean
   importing: boolean
 }
+export interface Photo {
+  url: string
+  name: string
+  frame: boolean
+  censor: boolean
+  ready: boolean
+}
 export interface Controller {
+  toggle: (tool: 'frame' | 'censor') => void
   bulkSet: (key: Flag, on: boolean) => void
   step: (by: number) => void
   save: () => Promise<void>
 }
 declare global {
   interface Window {
-    startStudio: (summary: (state: Summary) => void, position: (index: number) => void) => Controller
+    startStudio: (summary: (state: Summary) => void, position: (index: number, photos: Photo[]) => void) => Controller
   }
 }

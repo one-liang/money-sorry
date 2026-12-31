@@ -1,13 +1,28 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import ThemeSelect from './ThemeSelect.vue'
+import { computed, watch, onMounted, ref, shallowRef } from 'vue'
 import { ChevronLeft, ChevronRight, ImagePlus, ListChecks, Scan, ShieldCheck, Aperture } from 'lucide-vue-next'
 import { Button } from './components/ui/button'
 import BatchTools from './BatchTools.vue'
 import DownloadButton from './DownloadButton.vue'
-import type { Controller, Flag, Summary } from './studio'
+import type { Controller, Flag, Summary, Photo } from './studio'
 
 const picker = ref<HTMLInputElement>()
 const index = ref(-1)
+const photos = shallowRef<Photo[]>([])
+const active = computed(() => photos.value[index.value])
+const original = ref(false)
+const strip = ref<HTMLDivElement>()
+watch(index, () => {
+  const rail = strip.value
+  const button = rail?.querySelector<HTMLButtonElement>('[aria-current=true]')
+  if (rail && button) rail.scrollLeft = button.offsetLeft - (rail.clientWidth - button.offsetWidth) / 2
+}, { flush: 'post' })
+watch(() => active.value?.url, () => { original.value = false })
+function toggle(tool: 'frame' | 'censor') {
+  original.value = false
+  controller.toggle(tool)
+}
 const local = location.protocol === 'file:'
 const state = shallowRef<Summary>({
   total: 0, ready: 0, length: 0, masked: 0, busy: false, detecting: false, importing: false,
@@ -15,7 +30,10 @@ const state = shallowRef<Summary>({
 })
 let controller: Controller
 onMounted(() => {
-  controller = window.startStudio(summary => { state.value = summary }, i => { index.value = i })
+  controller = window.startStudio(summary => { state.value = summary }, (i, list) => {
+    index.value = i
+    photos.value = list
+  })
 })
 function apply(key: Flag, on: boolean) {
   controller.bulkSet(key, on)
@@ -26,8 +44,9 @@ function apply(key: Flag, on: boolean) {
   <div class="wrap" :class="{ loaded: state.length }">
     <header class="flex items-center gap-3">
       <Aperture class="brand" aria-hidden="true" />
-      <h1>錢錢抱歉<span>商品照工作台</span></h1>
+      <h1>錢錢抱歉<span>STUDIO / 遮罩＋套框</span></h1>
       <span class="privacy ml-auto flex items-center gap-2"><ShieldCheck :size="18"/>照片只在本機處理</span>
+      <ThemeSelect />
     </header>
   <div id="protocol-gate">
     <strong>這個頁面沒辦法用雙擊開啟</strong>
@@ -100,7 +119,7 @@ function apply(key: Flag, on: boolean) {
 
       <!-- 清空歸在這張卡的標題列：它清掉的就是這張卡的內容 -->
       <div class="panel" id="card-list" tabindex="-1" hidden>
-        <h2><span>照片清單</span><span class="fill"></span>
+        <h2><span>照片清單</span><small class="selection">{{ state.counts.pickOn }} / {{ state.total }}</small><span class="fill"></span>
           <button type="button" id="clear" disabled>
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             <span id="clear-text">清空</span>
@@ -110,8 +129,8 @@ function apply(key: Flag, on: boolean) {
 
         <BatchTools :counts="state.counts" :total="state.total" @apply="apply" />
 
-        <!-- 每個 li 都是 role="option"，容器沒有 listbox 的話那是孤兒角色 -->
-        <ul id="list" role="listbox" aria-label="照片清單"></ul>
+        <!-- 每列包含可獨立操作的按鈕，保留群組內的控制項語意。 -->
+        <ul id="list" aria-label="照片清單"></ul>
       </div>
 
     </div>
@@ -119,6 +138,14 @@ function apply(key: Flag, on: boolean) {
     <!-- id 是給 sticky 用的：整個右欄要在左邊長清單捲動時留在視野裡 -->
     <div id="side" tabindex="-1">
       <div class="panel">
+        <div v-if="photos.length > 1" ref="strip" class="strip" role="group" aria-label="快速選圖">
+          <button v-for="(photo, i) in photos" :key="photo.url" type="button"
+            :aria-current="i === index" :aria-label="'預覽 ' + photo.name"
+            @click="controller.step(i - index)">
+            <img :src="photo.url" alt="" loading="lazy">
+            <span>{{ i === index ? '✓ ' : '' }}{{ i + 1 }}</span>
+          </button>
+        </div>
         <h2>預覽與調整
           <span class="fill"></span>
           <!-- 到達首尾時保留鍵盤焦點，事件本身也必須拒絕越界。 -->
@@ -129,15 +156,15 @@ function apply(key: Flag, on: boolean) {
           </template>
         </h2>
 
-        <div id="modes">
+        <div id="modes" v-show="!original">
           <button type="button" id="mode-censor" aria-pressed="true">編輯遮罩</button>
           <button type="button" id="mode-frame" aria-pressed="false">調整構圖</button>
         </div>
 
-        <!-- 舞台與檔名是一組 figure／figcaption。縮放列浮在照片右下角，
-             不再跟檔名搶同一行——檔名要獨佔一行置中才讀得出是圖說 -->
-        <figure id="fig">
-          <div id="stage" role="group" aria-label="照片預覽，方向鍵移動構圖或遮罩，Enter 切換遮罩，Shift 加方向鍵調整遮罩大小">
+        <!-- 縮放列保留在舞台內，視覺上排在圖下方，避免遮住品牌外框。 -->
+        <figure id="fig" :class="{ comparing: original }">
+          <img v-if="original && active" class="original" :src="active.url" :alt="active.name + ' 未加工原圖'">
+          <div id="stage" :inert="original" role="group" aria-label="照片預覽，方向鍵移動構圖或遮罩，Enter 切換遮罩，Shift 加方向鍵調整遮罩大小">
             <div id="pview">
               <!-- 初始給 1x1 透明 GIF：空 src 會讓瀏覽器嘗試載入頁面自身 -->
               <img id="pphoto" alt="商品照" draggable="false" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
@@ -169,12 +196,18 @@ function apply(key: Flag, on: boolean) {
               <button type="button" class="zb" id="zin" title="放大照片" aria-label="放大照片"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></svg></button>
             </div>
           </div>
-          <figcaption id="pname"></figcaption>
+          <figcaption id="pname" v-show="!original"></figcaption>
+          <span v-if="original" class="original-label" role="status">原圖 · 未套框及遮罩，下載設定不變</span>
         </figure>
 
         <!-- 中性讀數（幾個遮罩、遮蓋多少）留在 #detail；需要人動手的警示
              另外走 #alert，兩者用不同強度說話 -->
-        <div id="mask-tools" hidden>
+        <div v-if="active?.ready" class="quick" role="group" aria-label="目前照片">
+          <Button id="compare" variant="outline" :aria-pressed="original" @click="original = !original">{{ original ? '回到預覽' : '查看原圖' }}</Button>
+          <Button id="quick-frame" variant="outline" :aria-pressed="active.frame" @click="toggle('frame')">套框</Button>
+          <Button id="quick-censor" variant="outline" :aria-pressed="active.censor" @click="toggle('censor')">遮罩</Button>
+        </div>
+        <div id="mask-tools" v-show="!original" hidden>
           <button id="add-mask" type="button">新增遮罩</button>
           <button id="remove-mask" type="button" disabled>刪除選取的遮罩</button>
         </div>

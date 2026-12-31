@@ -11,6 +11,7 @@
  * 哪一站、哪一步、查無與失敗分開、備援站的規格有標示、沒有直接打 amiami 的請求。
  */
 
+import { guardStudio } from './studio-boundary.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -91,7 +92,8 @@ const JPEG = await (async () => {
  * 中繼網址）、直接打 amiami 的請求。oldKey 模擬 1.10.0 時使用者存過的 key。
  */
 async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, oldKey = '', onDone = null } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 950 } });
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 950 } });
+  const guard = await guardStudio(ctx, `http://localhost:${PORT}/`);
   const page = await ctx.newPage();
   const jinaCalls = [];
   const relayed = [];
@@ -171,6 +173,7 @@ async function importWith(routes, { jan = JAN, until = 'done', onPicks = null, o
     nameHidden: document.getElementById('imp-name').hidden,
     name: document.querySelector('#imp-name .t') ? document.querySelector('#imp-name .t').textContent : '',
   }));
+  guard.verify();
   await ctx.close();
   return { ...state, jinaCalls, relayed, direct, atLoad, extra };
 }
@@ -351,7 +354,8 @@ console.log('\n多筆候選的版面與挑選');
 console.log('\n多筆候選：手機寬度');
 {
   // 標記的那段【…】受禁則保護、不肯斷行，窄欄曾溢出 9px
-  const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } });
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 400, height: 900 } });
+  const guard = await guardStudio(ctx, `http://localhost:${PORT}/`);
   const page = await ctx.newPage();
   await page.route('https://r.jina.ai/**', r => r.fulfill({
     status: 200, headers: { 'access-control-allow-origin': '*' }, body: fixture('search-two-bonus.md'),
@@ -366,6 +370,7 @@ console.log('\n多筆候選：手機寬度');
     return { over: cn.scrollWidth - cn.clientWidth, cardOver: c.scrollWidth - c.clientWidth };
   }));
   check('400px 寬：名稱與卡片都沒有溢出', m.every(x => x.over <= 1 && x.cardOver <= 1), JSON.stringify(m));
+  guard.verify();
   await ctx.close();
 }
 
