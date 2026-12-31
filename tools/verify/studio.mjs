@@ -981,16 +981,14 @@ const run = async () => {
         return on('card-output') && on('card-list') && on('drop') && on('jan');
       }));
 
-    // 一鍵區：標籤與計數左右排，三列的計數靠左對齊
-    check('.btxt 是左右排列',
-      await page.evaluate(() =>
-        getComputedStyle(document.querySelector('.btxt')).flexDirection === 'row'));
-    check('下載、套框、遮罩及完整顯示四列的計數左緣對齊',
-      await page.evaluate(() => {
-        const xs = [...document.querySelectorAll('.btxt .count')]
-          .map(e => Math.round(e.getBoundingClientRect().left));
-        return xs.length === 4 && xs.every(x => x === xs[0]);
-      }));
+    check('新版四個批次按鈕等寬並排、計數在同一基線', await page.evaluate(() => {
+      const controls = [...document.querySelectorAll('#bulk button')];
+      const rects = controls.map(el => el.getBoundingClientRect());
+      const counts = controls.map(el => el.querySelector('.count').getBoundingClientRect());
+      return controls.length === 4 && rects.every((r, i) =>
+        r.height >= 44 && r.top === rects[0].top && Math.abs(r.width - rects[0].width) < 1 &&
+        counts[i].top === counts[0].top && (i === 0 || r.left >= rects[i - 1].right));
+    }));
     check('.lead 的間距是 12px',
       await page.evaluate(() =>
         getComputedStyle(document.querySelector('.lead')).columnGap === '12px'),
@@ -1001,6 +999,22 @@ const run = async () => {
   }
 
   // ------------------------------------------------------------------
+  {
+    const { ctx, page } = await open(browser, 'studio-legacy.html');
+    await loadInto(page, images.slice(0, 2));
+    // 一鍵區：標籤與計數左右排，三列的計數靠左對齊
+    check('.btxt 是左右排列',
+      await page.evaluate(() =>
+        getComputedStyle(document.querySelector('.btxt')).flexDirection === 'row'));
+    check('下載、套框、遮罩及完整顯示四列的計數左緣對齊',
+      await page.evaluate(() => {
+        const xs = [...document.querySelectorAll('.btxt .count')]
+          .map(e => Math.round(e.getBoundingClientRect().left));
+        return xs.length === 4 && xs.every(x => x === xs[0]);
+      }));
+    await ctx.close();
+  }
+
   console.log('\n[13d] 匯入進度長在按鈕上，不推動版面');
   {
     // 進度真正的推進要跑完整的匯入（外部服務），這支測試一律離線，

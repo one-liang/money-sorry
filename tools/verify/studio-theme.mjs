@@ -83,6 +83,10 @@ try {
         const surface = color('.panel', 'backgroundColor')
         const bg = selector => color(selector, 'backgroundColor')
         return [
+          ['批次計數', color('.tg .count'), bg('.tg')],
+          ['批次標籤', color('.tg .lbl'), bg('.tg')],
+          ['逐張開啟', color('#list .chip.on'), bg('#list .chip.on')],
+          ['逐張關閉', color('#list .chip:not(.on)'), bg('#list .chip:not(.on)')],
           ['品牌文字', color('h1'), bg('body')],
           ['JAN 提示', color('#jan-network'), surface],
           ['正文', color('.panel h2'), surface],
@@ -104,6 +108,45 @@ try {
         console.log(width, scheme, label, fg, bg, ratio.toFixed(2), min)
         assert(ratio >= min)
       }
+      // 在實際點擊座標取樣，包含按鈕外的透明命中區。相鄰控制不能互相遮住。
+      const dimensions = await page.evaluate(() => {
+        const row = document.querySelector('#list li')
+        row.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const thumb = row.querySelector('img.thumb')
+        const misses = []
+        const ord = row.querySelector('.ord').getBoundingClientRect()
+        if (document.elementFromPoint(ord.left + ord.width / 2, ord.top + ord.height / 2).closest('button')) {
+          misses.push('控制項擋住序號')
+        }
+        for (const control of row.querySelectorAll('button')) {
+          const r = control.getBoundingClientRect()
+          for (const dx of [-21, 0, 21]) for (const dy of [-21, 0, 21]) {
+            const hit = document.elementFromPoint(r.x + r.width / 2 + dx, r.y + r.height / 2 + dy)
+            if (!control.contains(hit)) misses.push([control.className, dx, dy])
+          }
+        }
+        return {
+          misses, fit: getComputedStyle(thumb).objectFit, size: thumb.width,
+          batch: document.querySelector('#bulk').offsetHeight,
+          controls: [...document.querySelectorAll('#bulk button')].map(el => el.offsetHeight),
+        }
+      })
+      assert.deepEqual(dimensions.misses, [])
+      assert.equal(dimensions.fit, 'contain')
+      assert(dimensions.size >= (width === 320 ? 60 : width === 390 ? 72 : 88))
+      assert(dimensions.batch <= (width <= 390 ? 132 : 84))
+      assert(dimensions.controls.length === 4 && dimensions.controls.every(h => h >= 44))
+      await click('#list li:nth-child(2) .pick')
+      assert.equal(await page.getAttribute('#bulk-pick', 'aria-checked'), 'mixed')
+      assert.match(await page.innerText('#bulk-title'), /含未勾選/)
+      await click('#frame-count')
+      assert.equal(await page.locator('#list .frame.on').count(), 0)
+      await page.press('#bulk-frame', 'Space')
+      assert.equal(await page.locator('#list .frame.on').count(), 2)
+      assert.equal(await page.getAttribute('#list li:nth-child(2) .pick', 'aria-checked'), 'false')
+      assert.equal(await page.getAttribute('#list li:first-child', 'aria-current'), 'true')
+      await click('#bulk-pick')
+      assert.equal(await page.locator('#list .pick.on').count(), 2)
       await click('#compare')
     }
     await click('#compare')

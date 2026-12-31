@@ -21,3 +21,9 @@ ThemeSelect 只持久化顯示偏好。明暗主題使用獨立表面、文字�
 ## 雙版本入口
 
 保留改版前原生 JS 工作台為 studio-legacy.html，與 Vue 版在同層，兩者共用本機模型、工具程式、切換按鈕樣式與原生 dialog。兩套狀態生命週期分離，切換依可觀察的清單及表單判斷，連未勾選或已下載的列也保守提示。只導覽至固定相對路徑，沒有圖片持久化或序列化。瀏覽器導覽另使用 beforeunload，pageshow 重設放行旗標。兩份編輯程式日後需同步檢查修正，兩側共用切換驗收與 JAN 測試。
+
+## 整批套用與照片列
+
+沿用既有左欄工作流程，參照委託提供的 [Bridge 內容面板](https://helpx.adobe.com/bridge/desktop/workspaces-and-panels/adjust-content-panel-display.html)、[Lightroom Classic 圖庫](https://helpx.adobe.com/lightroom-classic/desktop/help/library-module-basic-workflow.html) 與 [XnConvert 批次處理](https://www.xnview.com/en/how-to-batch-convert-and-batch-process/) 的縮圖辨識、目前照片與多選狀態區分、批次動作與實際輸出分組原則。沿用原本控制，不新增模式或使用偏好。
+
+以清單為 CSS container，460px 起並列四個批次動作，450px 起將逐張控制放在檔案資訊右邊。較窄的欄位將按鈕置於資訊下方，不再拉伸填滿整列。勾選和把手分列於序號上下。縮圖以 contain 顯示，原圖仍來自既有 blob URL，預覽與輸出完全沿用原流程。

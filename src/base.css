@@ -358,7 +358,7 @@
      使用者要到上架後才會發現拿錯商品——所以一律讓人選 */
   #imp-picks { margin-top: 10px; display: grid; gap: 8px; }
   #imp-picks[hidden], #imp-name[hidden], #import[hidden] { display: none; }
-  /* 候選卡叫 .cand 而不是 .pick：.pick 是清單列的核取方塊，全域寫死 20×20，
+  /* 候選卡叫 .cand 而不是 .pick：.pick 是清單列的核取方塊，尺寸固定，
      候選卡曾因同名被壓成 20px 寬——名稱消失、縮圖疊成一直排 */
   .cand {
     display: grid;
@@ -437,69 +437,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
-  /* ---- 一鍵：toggle ＋ 計數 ----
-     原本是「標籤 ⟷ 大片留白 ⟷ 兩顆分段按鈕」的左右對峙，中間那段空白是
-     .count { flex: 1 } 撐出來的。改成 toggle 在左、文字在右，計數當成標籤的
-     說明文字排在下方——三列因此靠左收攏成一塊，不再有橫向的空洞。 */
-  /* 整批套用是「照片清單」卡裡的次級區塊，所以保留自己的小標題但不再畫線 */
-  #bulk { margin-bottom: 4px; }
-  .bulkhead {
-    margin-bottom: 9px;
-    font-size: var(--fs-meta);
-    letter-spacing: .04em;
-    color: var(--muted);
-  }
-  .brow { display: flex; align-items: center; gap: 12px; }
-  .brow + .brow { margin-top: 10px; }
-  .btxt { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-  /* min-width 不是裝飾：三個標籤現在剛好都四個字，靠自然寬度就對齊了，
-     但只要有一個改字數，三列的計數就會參差 */
-  .btxt .lbl { flex: none; min-width: 4.2em; font: 600 var(--fs-body)/1.4 var(--font); color: var(--brown); }
-  /* 計數才是狀態的權威來源，等寬數字讓三列的分數上下對齊 */
-  .btxt .count {
-    font: var(--fs-meta)/1.5 var(--font);
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-  }
-  .btxt .count b { color: var(--brown); font-weight: 700; }
-
-  /* role="checkbox" 而不是 switch：ARIA 不允許 switch 用 aria-checked="mixed"，
-     而「部分開啟」在這裡是常態。逐列的 .pick 也是 checkbox，兩者語意一致。 */
-  .tg {
-    position: relative;
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    width: 40px;
-    height: 22px;
-    padding: 0;
-    background: #e6dac2;
-    border: none;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background .16s;
-  }
-  /* 視覺 40×22，命中區用 ::before 撐到 44×44，比照 .pick 與 .grip 的手法 */
-  .tg::before { content: ''; position: absolute; inset: -11px -2px; }
-  .tg i {
-    position: absolute;
-    left: 2px;
-    width: 18px; height: 18px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(107, 57, 6, .28);
-    transition: transform .16s;
-  }
-  .tg[aria-checked="true"]  { background: var(--amber); }
-  .tg[aria-checked="true"] i { transform: translateX(18px); }
-  /* 部分開啟：圓鈕停在正中間，軌道用淺一階的琥珀——一眼能跟全開／全關區分 */
-  .tg[aria-checked="mixed"]  { background: var(--amber2); box-shadow: inset 0 0 0 1px var(--amber); }
-  .tg[aria-checked="mixed"] i { transform: translateX(9px); }
-  .tg:hover:not(:disabled) { filter: brightness(1.04); }
-  .tg:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
-  .tg:disabled { opacity: .4; cursor: not-allowed; }
-  @media (prefers-reduced-motion: reduce) { .tg, .tg i { transition: none; } }
-
   /* ---- file list ---- */
   /* 沒指定欄的話這裡是一條「auto」的隱含軌道，也就是由內容決定寬度——
      檔名籤一長，每一列就跟著超出面板。同 .grid 的理由，把下限釘回 0 */
@@ -565,9 +502,7 @@
     min-height: 52px;
   }
 
-  /* 「要不要下載」與「怎麼處理」是不同層級的決定，所以用核取方塊而不是
-     第三顆晶片——晶片是直欄排列，加第三顆會把每一列撐高約 29px。
-     這個位置也對：序號就是輸出順序，「會不會有序號」該緊鄰著它 */
+  /* 下載勾選和逐張處理開關各自獨立。 */
   .pick {
     position: relative;
     flex: none;
@@ -575,7 +510,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 20px; height: 20px;
+    width: 24px; height: 24px;
     padding: 0;
     background: var(--surface);
     border: 1.5px solid #d9c7a6;
@@ -583,8 +518,6 @@
     cursor: pointer;
     transition: background .12s, border-color .12s;
   }
-  /* 視覺是 20×20，命中區用 ::before 撐到 44×44，比照 .grip 的手法 */
-  .pick::before { content: ''; position: absolute; inset: -12px; }
   .pick .ic { width: 13px; height: 13px; stroke-width: 3.2; color: transparent; }
   .pick.on { background: var(--amber); border-color: #d9970f; }
   .pick.on .ic { color: #3d2205; }
@@ -614,8 +547,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     /* 靜態就有底色：觸控裝置沒有 hover，把手必須在靜止時就看得出是控制項 */
     background: var(--tint);
@@ -625,10 +558,6 @@
     touch-action: none;
     transition: background .12s;
   }
-  /* 視覺是 20×20，命中區用 ::before 撐到 44×44，與 .pick 同一套手法。
-     touch-action: none 只留在這裡——整條前導欄都設的話，手機從清單
-     左緣往上滑會完全捲不動。 */
-  .grip::before { content: ''; position: absolute; inset: -12px; }
   .grip:hover { background: var(--amber2); }
   .grip:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
   li.sel .grip { background: var(--tint); }
@@ -637,8 +566,7 @@
   .grip:hover .ic, li.dragging .grip .ic { color: var(--brown); }
 
   #list img.thumb {
-    width: 48px; height: 48px;
-    object-fit: cover;
+    object-fit: contain;
     border-radius: 7px;
     background: var(--line);
     flex: none;

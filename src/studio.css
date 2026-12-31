@@ -92,19 +92,8 @@ h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-s
 #go:enabled:hover { background: #ffcc5c; }
 .wrap:not(.loaded) :is(#go,#pname,#detail) { display: none; }
 #statusbar:has(#status:empty):has(#undo[hidden]) { display: none; }
-#bulk { background: var(--cream); padding: 12px 16px; border-radius: 10px; }
-.bulkhead { margin: 0 0 4px; }
-.brow + .brow { margin: 0; }
-.brow { min-height: 34px; }
-.btxt { font-size: var(--fs-body); }
-.btxt label { cursor: pointer; }
-.tg { border: 1px solid var(--edge); }
-.chip { color: var(--muted); background: var(--cream); border-radius: 7px; min-height: 32px; }
-#list li { background: var(--surface); padding: 12px; }
 #list li.sel { border-color: var(--brown); }
 #list .name { font-weight: 600; }
-#list .chips { flex-direction: row; flex-wrap: wrap; }
-#list .chip { padding: 4px 8px; }
 #list li.off .chips { opacity: 1; }
 #list li.off .meta { opacity: 1; }
 #list li.off .name { text-decoration: line-through; }
@@ -119,13 +108,6 @@ h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-s
   .loaded #card-output #naming { display: flex; align-items: center; gap: 12px; }
   .loaded #naming label { flex: none; margin: 0; }
   .loaded #oname { min-width: 0; }
-  #bulk { display: grid; grid-template-columns: auto 1fr; column-gap: 22px; }
-  .bulkhead { grid-row: span 4; }
-}
-@media (max-width: 1210px) {
-  #list li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); }
-  #list .chips { grid-column: 1 / -1; }
-  #list .chip { flex: 1; min-height: 44px; }
 }
 @media (max-width: 960px) {
   body { padding: 0 16px 96px; }
@@ -138,22 +120,18 @@ h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-s
   .jump a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--brown); font-weight: 600; text-decoration: none; min-height: 44px; font-size: var(--fs-body); }
   .jump a + a { border-inline-start: 1px solid var(--line); }
   html { scroll-padding-bottom: 80px; }
-  .brow, #side h2 button, #clear, #clear-cancel, #undo { min-height: 44px; }
+  #side h2 button, #clear, #clear-cancel, #undo { min-height: 44px; }
   #side h2 button { min-width: 44px; }
   #side h2 { gap: 6px; }
-  #list .lead { gap: 12px; }
-  #list li { gap: 8px; }
   #drop { padding: 28px 8px; }
   #drop strong { font-size: 1rem; }
   #stage:not(.has):has(.empty) { aspect-ratio: auto; padding: 24px 8px; }
   .loaded #drop small { display: none; }
-  #bulk { padding: 12px; }
   h1 span { margin: 0; padding: 0; display: block; font-size: .75rem; border: 0; }
 }
 @media (max-width: 380px) {
   body { padding-inline: 8px; }
   .loaded .panel, .panel { padding: 12px; }
-  #list img.thumb { width: 36px; height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #drop, #go, #pview, #pframe, #list li, .chip, [data-slot=button] { transition: none; }
@@ -192,25 +170,17 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #list li.sel { box-shadow: inset 4px 0 var(--brown); }
 #list li.sel .name::before { content: '▶ '; }
 #list li.off .meta, #list li.off img { opacity: 1; }
-#list .pick, #bulk .tg { background: var(--surface); border-color: var(--edge); }
-#bulk .tg i { background: var(--ink); }
-#list .pick.on, #bulk .tg[aria-checked=true], #bulk .tg[aria-checked=mixed],
+#list .pick { background: var(--surface); border-color: var(--edge); }
+#list .pick.on,
 #list .chip.on, .quick button[aria-pressed=true], #modes button[aria-pressed=true] {
   background: var(--brown); color: var(--on); border-color: var(--brown);
 }
-#bulk .tg:not([aria-checked=false]) i { background: var(--on); }
 #list .pick.on .ic { color: var(--on); }
 #list .chip.on::after, .quick button[aria-pressed=true]::after, #modes button[aria-pressed=true]::after { content: ' ✓'; }
-#list .chip { white-space: nowrap; padding-inline: 6px; }
 #list .chip:hover, .quick button:hover { text-decoration: underline; }
 #list .grip { border: 1px solid var(--edge); }
-#list li.dragging .grip .ic { color: #3d2205; }
+#list .grip:hover .ic, #list li.dragging .grip .ic { color: #3d2205; }
 .selection { color: var(--muted); font-weight: 500; font-size: .875rem; }
-#bulk { padding: 8px 12px; }
-.brow, .btxt { gap: 8px; }
-.btxt { flex-wrap: wrap; row-gap: 0; }
-#list .chips { gap: 6px; }
-#list li { gap: 10px; }
 #fig { position: relative; }
 .comparing #stage { visibility: hidden; }
 .original { position: absolute; inset: 0; width: 100%; height: calc(100% - 28px); object-fit: contain; }
@@ -243,14 +213,112 @@ input::placeholder { color: var(--muted); opacity: 1; }
   .strip img { display: block; width: 100%; height: 48px; object-fit: cover; border-radius: 6px; }
   .strip [aria-current=true] { color: var(--on); background: var(--brown); }
   .jump { background: var(--surface); }
-  #bulk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .bulkhead { grid-column: 1 / -1; }
-  .btxt { flex-direction: column; }
-  #list li.off img { opacity: .6; }
 }
 @media (max-width: 380px) {
   .quick button { font-size: .8125rem; }
   #theme { padding: 4px; }
   h1 span { font-size: .6875rem; }
-  #bulk { padding: 6px; }
+}
+
+/* 依清單實際寬度調整，平板的單欄可能比桌面的左欄更寬。 */
+#card-list { container: queue / inline-size; }
+#bulk {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--cream);
+}
+.bulkhead {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding-inline: 4px;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+}
+.bulkhead span { font-weight: 400; color: var(--muted); }
+.tg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 2px 6px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.tg:disabled { opacity: .6; cursor: not-allowed; }
+.tg:hover:not(:disabled) .lbl { text-decoration: underline; }
+.tg i {
+  flex: none;
+  display: grid;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.tg i::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+.tg[aria-checked=true] i { background: var(--brown); border-color: var(--brown); }
+.tg[aria-checked=true] i::before { justify-self: end; background: var(--on); }
+.tg[aria-checked=mixed] i { background: var(--tint); }
+.tg[aria-checked=mixed] i::before { justify-self: center; border-radius: 2px; height: 4px; }
+.btxt { min-width: 0; display: grid; }
+.lbl { font: 600 var(--fs-body)/1.35 var(--font); }
+.count { font: var(--fs-meta)/1.3 var(--font); color: var(--muted); font-variant-numeric: tabular-nums; }
+.count b { color: var(--brown); }
+@container queue (min-width: 460px) {
+  #bulk { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+#list { gap: 6px; margin-top: 8px; }
+#list li {
+  display: grid;
+  grid-template-columns: 44px auto minmax(0, 1fr);
+  gap: 0 6px;
+  padding: 4px 7px 4px 3px;
+}
+#list .lead {
+  flex-direction: column;
+  justify-content: center;
+  row-gap: 7px;
+  min-height: 88px;
+}
+#list .ord { order: -1; font-size: 14px; line-height: 20px; pointer-events: none; }
+#list .pick { order: -2; }
+/* 小按鈕保留 44px 命中範圍。勾選和把手中心相距 58px，序號留在兩者之間。 */
+#list .pick::before, #list .grip::before, #list .chip::before {
+  content: "";
+  position: absolute;
+  width: 100%;
+  min-width: 44px;
+  height: 44px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#list img.thumb { width: 72px; height: 72px; background: var(--cream); }
+#list .lead, #list .thumb { grid-row: 1 / 3; }
+#list .chips { flex-direction: row; gap: 5px; flex-wrap: wrap; padding-block: 8px; row-gap: 16px; }
+#list .chip { position: relative; padding: 2px 4px; min-width: 48px; min-height: 28px; border-radius: 6px; white-space: nowrap; }
+#list .name { font-size: var(--fs-body); }
+#list .tags { margin-top: 1px; }
+#list .badge.file { padding-inline: 3px; }
+@container queue (max-width: 300px) {
+  #list img.thumb { width: 60px; height: 60px; }
+  #list .chip { min-width: 44px; padding-inline: 2px; }
+  #list .chips { gap: 16px 4px; }
+}
+@container queue (min-width: 450px) {
+  #list li { grid-template-columns: 44px auto minmax(0, 1fr) auto; column-gap: 9px; }
+  #list .lead, #list .thumb { grid-row: auto; }
+  #list img.thumb { width: 88px; height: 88px; }
 }

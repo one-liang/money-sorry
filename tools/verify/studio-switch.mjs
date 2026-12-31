@@ -69,8 +69,15 @@ try {
         await swap()
         await page.waitForSelector('#version-dialog[open]')
         assert(await page.evaluate(() => document.activeElement.textContent === '取消'))
+        // dialog 移除 open 屬性時，close 事件及焦點復原可能還在等下一個畫格。
+        await page.evaluate(() => {
+          const dialog = document.querySelector('#version-dialog')
+          dialog.addEventListener('close', () => { dialog.dataset.focusAfterClose = document.activeElement.id }, { once: true })
+        })
         await page.keyboard.press('Escape')
         await page.waitForSelector('#version-dialog', { state: 'hidden' })
+        await page.waitForSelector('#version-dialog[data-focus-after-close]', { state: 'attached' })
+        assert.equal(await page.getAttribute('#version-dialog', 'data-focus-after-close'), 'switch-version')
         assert.equal(await page.inputValue('#jan'), '0000000000000')
         await page.fill('#jan', '')
       }
