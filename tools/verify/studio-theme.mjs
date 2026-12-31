@@ -80,21 +80,25 @@ try {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       const pairs = await page.evaluate(() => {
         const color = (selector, prop = 'color') => getComputedStyle(document.querySelector(selector))[prop]
+        const label = selector => innerWidth === 320 ? selector + ' span' : selector
         const surface = color('.panel', 'backgroundColor')
         const bg = selector => color(selector, 'backgroundColor')
         return [
           ['批次計數', color('.tg .count'), bg('.tg')],
+          ['提示', color('#hint'), surface],
+          ['排序', color('#list .sel .grip .ic'), bg('#list .sel'), 3],
+          ['預覽位置', color('#summary'), surface],
           ['批次標籤', color('.tg .lbl'), bg('.tg')],
-          ['逐張開啟', color('#list .chip.on'), bg('#list .chip.on')],
-          ['逐張關閉', color('#list .chip:not(.on)'), bg('#list .chip:not(.on)')],
+          ['逐張開啟', color('#list .chip.on'), bg(label('#list .chip.on'))],
+          ['逐張關閉', color('#list .chip:not(.on)'), bg(label('#list .chip:not(.on)'))],
           ['品牌文字', color('h1'), bg('body')],
           ['JAN 提示', color('#jan-network'), surface],
           ['正文', color('.panel h2'), surface],
-          ['次要', color('#list .sel .dim'), bg('#list .sel')],
+          ['次要', color('#list .sel .file'), bg('#list .sel')],
           ['工具', color('#quick-frame'), bg('#quick-frame')],
           ['下載', color('#go'), bg('#go')],
           ['錯誤', color('#imp-msg'), surface],
-          ['勾選圖示', color('#list .pick.on .ic'), bg('#list .pick.on'), 3],
+          ['勾選圖示', color('#list .pick.on .box'), bg('#list .pick.on .box'), 3],
           ['輸入框', color('#jan', 'borderTopColor'), surface, 3],
           ['焦點', color('#drop', 'outlineColor'), surface, 3],
           ['目前列', color('#list .sel', 'borderLeftColor'), bg('#list .sel'), 3],
@@ -128,12 +132,26 @@ try {
         return {
           misses, fit: getComputedStyle(thumb).objectFit, size: thumb.width,
           batch: document.querySelector('#bulk').offsetHeight,
+          geometry: [row.clientWidth, row.getBoundingClientRect().height, row.querySelector('.chip').offsetHeight,
+            row.querySelector('.box').offsetWidth, row.querySelector('.grip').offsetWidth],
+          tracks: getComputedStyle(row).gridTemplateColumns.split(' ').map(parseFloat),
           controls: [...document.querySelectorAll('#bulk button')].map(el => el.offsetHeight),
         }
       })
       assert.deepEqual(dimensions.misses, [])
       assert.equal(dimensions.fit, 'contain')
-      assert(dimensions.size >= (width === 320 ? 60 : width === 390 ? 72 : 88))
+      assert.equal(dimensions.size, width === 320 ? 60 : width === 390 ? 64 : 72)
+      // Studio-Queue-V2 的 C 欄寬及節奏。320 的操作區仍須通過上方九點命中檢查。
+      const mobileList = width <= 390
+      const expected = {
+        320: [44, 62, 128, 44], 390: [44, 68, 168, 44],
+        768: [44, 32, 80, 282, 144, 44], 1366: [44, 32, 80, 171, 144, 44],
+      }[width]
+      assert.deepEqual(dimensions.tracks, expected)
+      assert.deepEqual(dimensions.geometry, [expected.reduce((a, b) => a + b),
+        mobileList ? 92.5 : 81, mobileList ? 28 : 26, 21, 44])
+      assert.equal(await page.isVisible('#mini'), width < 960)
+      assert.equal(await page.innerText('#summary'), '預覽第 1 張')
       assert(dimensions.batch <= (width <= 390 ? 132 : 84))
       assert(dimensions.controls.length === 4 && dimensions.controls.every(h => h >= 44))
       await click('#list li:nth-child(2) .pick')

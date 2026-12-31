@@ -92,7 +92,6 @@ h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-s
 #go:enabled:hover { background: #ffcc5c; }
 .wrap:not(.loaded) :is(#go,#pname,#detail) { display: none; }
 #statusbar:has(#status:empty):has(#undo[hidden]) { display: none; }
-#list li.sel { border-color: var(--brown); }
 #list .name { font-weight: 600; }
 #list li.off .chips { opacity: 1; }
 #list li.off .meta { opacity: 1; }
@@ -170,19 +169,14 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #list li.sel { box-shadow: inset 4px 0 var(--brown); }
 #list li.sel .name::before { content: '▶ '; }
 #list li.off .meta, #list li.off img { opacity: 1; }
-#list .pick { background: var(--surface); border-color: var(--edge); }
-#list .pick.on,
 #list .chip.on, .quick button[aria-pressed=true], #modes button[aria-pressed=true] {
   background: var(--brown); color: var(--on); border-color: var(--brown);
 }
-#list .pick.on .ic { color: var(--on); }
 .quick button[aria-pressed=true], #modes button[aria-pressed=true], #list .chip.on {
   font-weight: 800;
   box-shadow: inset 0 0 0 1px var(--brown);
 }
 #list .chip:hover, .quick button:hover { text-decoration: underline; }
-#list .grip { border: 1px solid var(--edge); }
-#list .grip:hover .ic, #list li.dragging .grip .ic { color: #3d2205; }
 .selection { color: var(--muted); font-weight: 500; font-size: .875rem; }
 #fig { position: relative; }
 .comparing #stage { visibility: hidden; }
@@ -286,85 +280,190 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .tg[aria-checked=true] .lbl { font-weight: 800; }
 .tg[aria-checked=mixed] { border-style: dashed; }
 
-/* 欄頭和資料列共用軌道。保留原本 60 / 72 / 88px 的完整縮圖。 */
-.queue-head, #list li {
-  --photo: 72px;
-  display: grid;
-  grid-template-columns: 44px calc(var(--photo) + 6px) minmax(0, 1fr) 44px;
+.tg { font: inherit; }
+.tg[aria-checked=false] .lbl { font-weight: 500; }
+
+/* C 的標題及欄名一起固定。清空與二次確認共用提示列。 */
+#card-list { --title-height: 42px; }
+#card-list > h2 {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--surface);
+  margin: 0 0 7px;
+  min-height: var(--title-height);
+  box-shadow: 0 -4px 0 var(--surface);
+  gap: 4px;
+}
+#summary { color: var(--brown); font-size: 13px; font-weight: 600; margin-left: auto; }
+#mini {
+  display: none;
+  margin-left: auto;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
   align-items: center;
-  justify-items: center;
+  min-height: 44px;
+  padding: 4px 7px;
+}
+@media (max-width: 960px) {
+  #card-list { --title-height: 44px; }
+  #card-list > h2 { font-size: 15px; }
+  #summary { font-size: 12px; }
+  #mini { display: flex; }
+}
+.queue-actions { min-height: 34px; display: flex; align-items: center; justify-content: flex-end; }
+#hint { font-size: 12px; color: var(--muted); margin-right: auto; }
+.queue-actions:has(.arm) #hint { display: none; }
+#card-list #clear, #card-list #clear-cancel { min-height: 32px; border-radius: 7px; }
+#card-list #clear:not(.arm) { background: transparent; border-color: transparent; color: var(--muted); }
+#card-list #clear:not(.arm):hover { color: var(--bad); border-color: currentColor; }
+@container queue (max-width: 365px) {
+  #clear:not(.arm) { width: 40px; padding: 0; justify-content: center; }
+  #clear:not(.arm) #clear-text { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #clear .ic { width: 16px; height: 16px; }
+}
+
+/* 欄寬、列距及按鈕尺寸依選定的 Studio-Queue-V2 C。 */
+.queue-head, #list li {
+  display: grid;
+  grid-template-columns: 44px 32px 80px minmax(0, 1fr) 144px 44px;
+  align-items: center;
   gap: 0;
 }
 .queue-head {
   position: sticky;
-  top: 0;
-  z-index: 6;
-  margin-top: 8px;
+  top: var(--title-height);
+  z-index: 5;
   background: var(--cream);
   color: var(--muted);
   font: 700 12px/32px var(--font);
-  border-bottom: 1px solid var(--line);
+  text-align: center;
 }
-.download-label, .tool-labels { display: none; }
-.order-label { font-size: 0; }
-.order-label::after { content: '輸出'; font-size: 12px; }
+.tool-labels { display: grid; grid-template-columns: repeat(3, 1fr); }
 #list { position: relative; gap: 0; margin: 0; }
 #list li {
-  grid-template-rows: minmax(34px,auto) 44px;
-  padding: 3px 0;
+  padding: 4px 0;
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
-  scroll-margin-block: 40px 72px;
+  scroll-margin-block: 86px 72px;
 }
-#list li.sel { border-color: var(--brown); }
-#list .ord { grid-area: 1 / 1; font-size: 14px; pointer-events: none; }
-#list .pick { grid-area: 2 / 1; }
-#list .grip { grid-area: 2 / 4; }
-#list .grip .ic { width: 18px; height: 18px; }
-#list img.thumb { grid-area: 1 / 2 / 3; width: var(--photo); height: var(--photo); background: var(--cream); }
-#list .meta { grid-area: 1 / 3 / 2 / 5; justify-self: stretch; padding-inline: 3px; }
-#list .name { font-size: var(--fs-body); }
-#list .dim { display: none; }
-#list .tags { margin-top: 1px; gap: 2px; }
-#list .badge { padding: 1px 4px; }
-#list .badge:not(.file) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-#list .chips, .tool-labels {
+#list li.sel { border-left-color: var(--brown); }
+#list .ord {
+  width: auto;
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: normal;
+  line-height: 22px;
+  color: var(--brown);
+  pointer-events: none;
+}
+#list .pick, #list .grip {
+  width: 44px;
+  height: auto;
+  min-height: 44px;
+  align-self: stretch;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--brown);
+  font: inherit;
+}
+#list .grip .ic { width: 17px; height: 20px; stroke-width: 4; color: inherit; }
+#list .grip:hover, #list .pick:hover { background: var(--cream); }
+#list .box {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  background: var(--surface);
+  border: 1.5px solid var(--edge);
+  border-radius: 6px;
+  font: 800 15px/1 var(--font);
+}
+#list .pick.on .box { background: var(--brown); color: var(--on); border-color: var(--brown); }
+#list .pick.on .box::before { content: '✓'; }
+#list img.thumb { width: 72px; height: 72px; justify-self: center; background: var(--cream); }
+#list li.off .thumb { opacity: .65; }
+#list .meta { overflow: hidden; padding-inline: 5px; }
+#list .name { font-size: var(--fs-body); font-weight: 650; line-height: 1.5; }
+#list .dim { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+#list .tags { margin-top: 1px; gap: 3px; flex-wrap: nowrap; }
+#list .tags:has(.warn, .bad, :nth-child(3)) { flex-wrap: wrap; }
+#list .badge { padding: 1px 5px; font-size: 12px; }
+#list .badge.file, #list .badge.missing { padding-inline: 1px; background: none; }
+#list .badge.ok { padding-inline: 3px; }
+#list .badge:not(.file) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; flex-shrink: 0; }
+#list .chips {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 100%;
-  text-align: center;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
 }
-#list .chips { grid-area: 2 / 3; display: grid; gap: 0; align-items: center; justify-items: center; }
-#list .chip { position: relative; padding: 1px 0; min-width: 44px; width: calc(100% - 4px); min-height: 28px; white-space: nowrap; }
-#list .pick::before, #list .grip::before, #list .chip::before {
+#list .chip {
+  position: relative;
+  padding: 1px 0;
+  min-width: 0;
+  min-height: 26px;
+  border-radius: 14px;
+  font: 500 13px/1.3 var(--font);
+  white-space: nowrap;
+}
+#list .chip.on { font-weight: 800; }
+#list .chip:hover { outline: 1px solid var(--brown); text-decoration: none; }
+#list .chip::before {
   content: "";
   position: absolute;
-  width: 100%;
-  min-width: 44px;
+  width: 44px;
   height: 44px;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
 }
-@container queue (max-width: 305px) {
-  .queue-head, #list li { --photo: 60px; grid-template-columns: 44px 60px minmax(132px, 1fr) 44px; }
-  #list, .queue-head { margin-inline: -4px; }
-}
-@container queue (min-width: 460px) {
-  .queue-head, #list li {
-    --photo: 88px;
-    grid-template-columns: 44px 32px 96px minmax(0, 1fr) 144px 44px;
-    grid-template-rows: auto;
-  }
-  .download-label { display: block; }
-  .order-label { font-size: inherit; }
-  .order-label::after { content: none; }
-  .tool-labels { display: grid; }
-  #list .pick, #list .ord, #list img.thumb, #list .meta, #list .chips, #list .grip { grid-area: auto; }
-  #list .dim { display: block; }
-  #list .chip { font-size: 0; }
-  #list .chip::after { content: '關'; font-size: 13px; }
+@container queue (min-width: 450px) {
+  #list .chip span { display: none; }
+  #list .chip::after { content: '關'; }
   #list .chip.on::after { content: '開'; }
+}
+@container queue (max-width: 449.99px) {
+  .queue-head, #list li { grid-template-columns: 44px 68px minmax(0, 1fr) 44px; }
+  .download-label, .tool-labels { display: none; }
+  .order-label { font-size: 0; }
+  .order-label::after { content: '輸出'; font-size: 12px; }
+  #list .ord { grid-area: 1 / 1; }
+  #list .pick { grid-area: 2 / 1; }
+  #list .grip { grid-area: 2 / 4; }
+  #list img.thumb { grid-area: 1 / 2 / 3; width: 64px; height: 64px; }
+  #list .meta { grid-area: 1 / 3 / 2 / 5; padding-inline: 4px; }
+  #list .name { font-size: 13px; }
+  #list .tags { margin-top: 0; }
+  #list .chips { grid-area: 2 / 3; gap: 3px; padding-left: 3px; }
+  #list .chip { font-size: 12px; min-height: 28px; }
+}
+@container queue (max-width: 300px) {
+  .queue-head, #list li { grid-template-columns: 44px 62px minmax(0, 1fr) 44px; }
+  #list img.thumb { width: 60px; height: 60px; }
+}
+@container queue (max-width: 302px) {
+  /* 在 320px 將三按鈕的操作區延伸向縮圖，避免與右方把手重疊。 */
+  #list .chips { min-width: 132px; justify-self: end; width: 100%; gap: 0; padding: 0; }
+  #list .chip { border: 0; box-shadow: none; background: transparent; }
+  #list .chip span {
+    display: grid;
+    place-items: center;
+    width: calc(100% - 4px);
+    height: 28px;
+    border: 1px solid var(--edge);
+    background: var(--surface);
+    border-radius: 14px;
+  }
+  #list .chip.on span { background: var(--brown); border: 2px solid var(--brown); }
+  #list .chip { padding: 0; }
 }
 #move-photo {
   margin: auto;

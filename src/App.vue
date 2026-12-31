@@ -117,18 +117,24 @@ function apply(key: Flag, on: boolean) {
         </div>
       </div>
 
-      <!-- 清空歸在這張卡的標題列：它清掉的就是這張卡的內容 -->
       <div class="panel" id="card-list" tabindex="-1" hidden>
-        <h2><span>照片清單</span><small class="selection">{{ state.counts.pickOn }} / {{ state.total }}</small><span class="fill"></span>
+        <h2>
+          <span>照片清單</span>
+          <small class="selection">{{ state.counts.pickOn }} / {{ state.total }}</small>
+          <span id="summary">預覽第 {{ index + 1 }} 張</span>
+          <a id="mini" href="#side">看預覽 ↓</a>
+        </h2>
+
+        <BatchTools :counts="state.counts" :total="state.total" @apply="apply" />
+
+        <div class="queue-actions">
+          <span id="hint">勾選才編號 · 點圖預覽 · 點把手可上移或下移</span>
           <button type="button" id="clear" disabled>
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             <span id="clear-text">清空</span>
           </button>
           <button type="button" id="clear-cancel" hidden>取消</button>
-        </h2>
-
-        <BatchTools :counts="state.counts" :total="state.total" @apply="apply" />
-
+        </div>
         <div class="queue-head" aria-hidden="true">
           <span class="download-label">下載</span><span class="order-label">序號</span>
           <span>照片</span><span>檔案資訊</span>

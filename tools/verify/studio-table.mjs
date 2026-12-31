@@ -49,7 +49,8 @@ try {
         const head = document.querySelector('.queue-head')
         const row = document.querySelector('#list li')
         const buttons = [...document.querySelectorAll('#list .chip,.tg,#modes button,.quick button')]
-        return Math.abs(head.getBoundingClientRect().top) < 1 &&
+        const title = document.querySelector('#card-list > h2').getBoundingClientRect()
+        return Math.abs(title.top) < 1 && Math.abs(head.getBoundingClientRect().top - title.bottom) < 1 &&
           getComputedStyle(head).gridTemplateColumns === getComputedStyle(row).gridTemplateColumns &&
           document.documentElement.scrollWidth <= innerWidth &&
           buttons.every(b => !b.querySelector('svg') && !/[✓✔☑]/.test(

@@ -1491,8 +1491,7 @@ window.startStudio = function (publish, position) {
   // Lucide 圖示（https://lucide.dev/icons）。只存 path 資料，外框屬性由 svgIcon 統一補，
   // 這樣顏色與線寬跟著 .ic 的 CSS 走，不會每個圖示各寫一套。
   const IC = {
-    grip:   'M9 12h.01M9 5h.01M9 19h.01M15 12h.01M15 5h.01M15 19h.01',
-    check:  'M20 6 9 17l-5-5',
+    grip:   'M5.5 4h.01M5.5 11h.01M5.5 18h.01M12.5 4h.01M12.5 11h.01M12.5 18h.01',
     alert:  'M12 9v4M12 17h.01'
           + 'M10.363 3.591 2.257 17.125a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z',
   };
@@ -1549,6 +1548,7 @@ window.startStudio = function (publish, position) {
     item.dimEl.textContent = (item.file.size / 1024).toFixed(0) + ' KB'
       + (item.measure ? ` · ${item.measure.w}×${item.measure.h}` : '');
 
+    item.li.querySelector('.name').title = item.file.name + ' · ' + item.dimEl.textContent;
     const tags = item.tagsEl;
     tags.innerHTML = '';
     // 檔名可能被截斷顯示，完整值掛 title
@@ -1573,7 +1573,7 @@ window.startStudio = function (publish, position) {
     if (item.dup) tags.append(badge('重複', 'warn'));
     // 沒有這個 badge 的話，未勾選的那一列只剩序號的「–」在說話，
     // 而檔名 badge 也因為 plan() 不編號它而一起消失了
-    if (!item.pickOn && item.status !== 'error') tags.append(badge('不下載'));
+    if (!item.pickOn && item.status !== 'error') tags.append(badge('不下載', 'missing'));
 
     item.pickEl.classList.toggle('on', item.pickOn);
     item.pickEl.setAttribute('aria-checked', String(item.pickOn));
@@ -1611,7 +1611,10 @@ window.startStudio = function (publish, position) {
       pick.type = 'button';
       pick.className = 'pick';
       pick.setAttribute('role', 'checkbox');
-      pick.append(svgIcon(IC.check));
+      const box = document.createElement('span');
+      box.className = 'box';
+      box.setAttribute('aria-hidden', 'true');
+      pick.append(box);
 
       const ord = document.createElement('span');
       ord.className = 'ord';
@@ -1625,7 +1628,9 @@ window.startStudio = function (publish, position) {
       grip.setAttribute('aria-label', '調整順序 ' + item.file.name);
       grip.setAttribute('aria-haspopup', 'dialog');
       grip.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
-      grip.append(svgIcon(IC.grip));
+      const dots = svgIcon(IC.grip);
+      dots.setAttribute('viewBox', '0 0 18 22');
+      grip.append(dots);
 
       item.ordEl = ord;
       item.pickEl = pick;
@@ -1669,6 +1674,9 @@ window.startStudio = function (publish, position) {
 
       for (const chip of chips.children) {
         chip.setAttribute('aria-label', chip.textContent + ' ' + item.file.name);
+        const label = document.createElement('span');
+        label.textContent = chip.textContent;
+        chip.replaceChildren(label);
       }
       li.append(pick, ord, img, meta, chips, grip);
       list.append(li);
@@ -1800,7 +1808,7 @@ window.startStudio = function (publish, position) {
     const s = sorting;
     s.frame = 0;
     const bounds = list.getBoundingClientRect();
-    const step = s.y < 65 && bounds.top < 32 ? -9 :
+    const step = s.y < 105 && bounds.top < 78 ? -9 :
       s.y > innerHeight - 44 && bounds.bottom > innerHeight ? 9 : 0;
     if (allowScroll && step) {
       window.scrollBy({ top: step, behavior: 'instant' });

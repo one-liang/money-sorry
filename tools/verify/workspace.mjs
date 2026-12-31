@@ -65,7 +65,15 @@ try {
     await el('#stage.has').waitFor()
     await el('#go:enabled').waitFor()
     await checkWidth()
-    if (mobile) await act(el('a[href="#side"]'))
+    if (mobile) {
+      await act(el('#mini'))
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'side')
+      await act(el('.jump a[href="#card-list"]'))
+    }
+    if (mobile) {
+      await act(el('.jump a[href="#side"]'))
+      assert.equal(await page.evaluate(() => location.hash), '#side')
+    }
     const next = page.getByRole('button', { name: '下一張' })
     if (mobile) await act(next)
     else {
@@ -83,7 +91,10 @@ try {
     assert.equal(await el('#bulk-pick').getAttribute('aria-checked'), 'mixed')
     await act(el('#list li').first().locator('.censor'))
     await el('#add-mask').waitFor({ timeout: 60000 })
-    if (mobile) await act(el('a[href="#side"]'))
+    if (mobile) {
+      await act(el('.jump a[href="#side"]'))
+      assert.equal(await page.evaluate(() => location.hash), '#side')
+    }
     if (mobile) {
       // 使用真正的觸控事件走指標編輯流程，檢查是否被頁面捲動攔截。
       const cdp = await page.context().newCDPSession(page)
