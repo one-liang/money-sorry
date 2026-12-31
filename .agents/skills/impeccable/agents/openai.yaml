@@ -1,0 +1,7 @@
+# money-sorry 修改版，僅供明確呼叫。
+interface:
+  display_name: "Impeccable（離線版）"
+  short_description: "檢視 money-sorry 操作介面的可用性、文案、版面與無障礙"
+  default_prompt: "請用 $impeccable audit 檢視 studio.html，列出證據與改善建議，不修改檔案。"
+policy:
+  allow_implicit_invocation: false
