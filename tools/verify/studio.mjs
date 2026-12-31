@@ -867,6 +867,18 @@ const run = async () => {
     const { ctx, page } = await open(browser, 'studio.html');
     for (const id of ['imp-note', 'exp-note', 'note-censor', 'note-frame', 'nobox', 'pbar'])
       check(`#${id} 不存在`, await page.locator('#' + id).count() === 0);
+    check('新版已移除使用說明區塊與連結', await page.locator('details.notes, a[href="#notes"]').count() === 0 &&
+      !(await page.locator('body').textContent()).includes('使用說明與注意事項'));
+    check('新版沒有常駐照片處理聲明', await page.locator('.privacy').count() === 0 &&
+      !/照片只?在本機處理|照片全程在瀏覽器內處理|照片不會上傳/.test(await page.locator('body').innerText()));
+    check('JAN 對外查詢範圍在操作時顯示', await page.isVisible('#jan-network') &&
+      await page.getAttribute('#jan', 'aria-describedby') === 'jan-network' &&
+      (await page.innerText('#jan-network')).includes('僅傳送 JAN、商品編號與公開網址'));
+    await ctx.close();
+  }
+  {
+    // 舊版沿用原說明契約，保留六項文字檢查。
+    const { ctx, page } = await open(browser, 'studio-legacy.html');
     // details 是收合的，innerText 只拿得到 summary，要用 textContent
     const notes = await page.locator('details.notes').textContent();
     check('隱私聲明搬到使用說明', notes.includes('你自己的照片不會被送出'));

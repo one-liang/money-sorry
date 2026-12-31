@@ -41,12 +41,8 @@
   #app header { gap: 6px; }
   #app header h1 { font-size: 1rem; }
   #app header h1 span { display: none; }
-  #app header .brand { width: 30px; height: 30px; padding: 4px; }
   #app header #theme, #switch-version { padding-inline: 6px; font-size: 13px; }
   .legacy-title h1 { font-size: 22px; }
-}
-@media (max-width: 360px) {
-  #app header .brand { display: none; }
 }
 /* 避開頁首的版本和主題控制，以及底部的手機跳轉列。 */
 @media (max-width: 960px) {

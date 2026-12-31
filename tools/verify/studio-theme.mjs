@@ -58,6 +58,14 @@ try {
     for (const scheme of ['light', 'dark']) {
       await page.selectOption('#theme', scheme)
       await page.waitForSelector('html[data-theme=' + scheme + ']')
+      assert.equal(await page.getByRole('heading', { level: 1, name: /錢錢抱歉/ }).count(), 1)
+      assert.equal(await page.locator('details.notes, .privacy, a[href="#notes"]').count(), 0)
+      assert.doesNotMatch(await page.locator('body').innerText(), /使用說明|照片只?在本機處理|照片全程在瀏覽器內處理|照片不會上傳/)
+      assert(await page.evaluate(() => {
+        const header = document.querySelector('header').getBoundingClientRect()
+        const theme = document.querySelector('#theme').getBoundingClientRect()
+        return Math.abs(header.right - theme.right) < 2
+      }))
       await page.press('#compare', 'Enter')
       assert.equal(await page.innerText('#zlevel'), '125%')
       assert(!(await page.isVisible('.original')))
@@ -75,6 +83,8 @@ try {
         const surface = color('.panel', 'backgroundColor')
         const bg = selector => color(selector, 'backgroundColor')
         return [
+          ['品牌文字', color('h1'), bg('body')],
+          ['JAN 提示', color('#jan-network'), surface],
           ['正文', color('.panel h2'), surface],
           ['次要', color('#list .sel .dim'), bg('#list .sel')],
           ['工具', color('#quick-frame'), bg('#quick-frame')],

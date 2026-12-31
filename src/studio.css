@@ -50,10 +50,8 @@
 body { padding: 0 28px 56px; font: 1rem/1.5 var(--font); }
 .wrap { max-width: 1240px; }
 header { min-height: 84px; }
-.brand { width: 40px; height: 40px; padding: 7px; border-radius: 12px; color: #3d2205; background: var(--amber); }
-h1 { margin: 0; font-size: 1.25rem; font-weight: 800; }
+h1 { margin: 0 auto 0 0; font-size: 1.25rem; font-weight: 800; }
 h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-start: 1px solid var(--line); font-size: 1rem; font-weight: 500; }
-.privacy { color: var(--muted); font-size: var(--fs-body); }
 .panel { padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px #49372506; }
 .panel h2 { margin-bottom: 12px; color: var(--ink); font-size: 1rem; letter-spacing: .015em; text-transform: none; font-weight: 700; }
 .panel + .panel { margin-top: 16px; }
@@ -71,6 +69,8 @@ h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-s
 #jan, #oname { background: var(--surface); border-color: var(--edge); font-size: 1rem; min-height: 44px; }
 #naming label { font-size: var(--fs-meta); }
 #imp-msg { min-height: 20px; }
+#jan-network { margin: 0; font-size: var(--fs-meta); color: var(--muted); }
+#imp-msg:not(:empty) + #jan-network, #imp-msg:empty { display: none; }
 #import { padding-bottom: 12px; }
 .btn-amber { color: #3d2205; background: var(--amber2); border: 1px solid #714508; min-height: 44px; }
 .loaded .panel { padding: 16px; }
@@ -148,14 +148,12 @@ h1 span { margin-inline-start: 16px; padding-inline-start: 16px; border-inline-s
   #stage:not(.has):has(.empty) { aspect-ratio: auto; padding: 24px 8px; }
   .loaded #drop small { display: none; }
   #bulk { padding: 12px; }
-  .privacy { font-size: .75rem; }
   h1 span { margin: 0; padding: 0; display: block; font-size: .75rem; border: 0; }
 }
 @media (max-width: 380px) {
   body { padding-inline: 8px; }
   .loaded .panel, .panel { padding: 12px; }
   #list img.thumb { width: 36px; height: 36px; }
-  .privacy { max-width: 96px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #drop, #go, #pview, #pframe, #list li, .chip, [data-slot=button] { transition: none; }
@@ -238,7 +236,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 }
 @media (max-width: 960px) {
   header { margin: 0; }
-  header .privacy { display: none; }
   #theme { margin-left: auto; }
   #fig:has(.framing) #pname { padding-right: 162px; line-height: 52px; }
   #side .strip { position: relative; display: flex; overflow-x: auto; gap: 8px; padding: 6px; margin-bottom: 8px; scroll-padding: 6px; }

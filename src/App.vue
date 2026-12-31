@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ThemeSelect from './ThemeSelect.vue'
 import { computed, watch, onMounted, ref, shallowRef } from 'vue'
-import { ChevronLeft, ChevronRight, ImagePlus, ListChecks, Scan, ShieldCheck, Aperture } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, ImagePlus, ListChecks, Scan } from 'lucide-vue-next'
 import { Button } from './components/ui/button'
 import BatchTools from './BatchTools.vue'
 import DownloadButton from './DownloadButton.vue'
@@ -43,9 +43,7 @@ function apply(key: Flag, on: boolean) {
 <template>
   <div class="wrap" :class="{ loaded: state.length }">
     <header class="flex items-center gap-3">
-      <Aperture class="brand" aria-hidden="true" />
       <h1>錢錢抱歉<span>STUDIO / 遮罩＋套框</span></h1>
-      <span class="privacy ml-auto flex items-center gap-2"><ShieldCheck :size="18"/>照片只在本機處理</span>
       <button id="switch-version" type="button" data-target="legacy">切換舊版</button>
       <ThemeSelect />
     </header>
@@ -85,10 +83,10 @@ function apply(key: Flag, on: boolean) {
         <h2>從 JANコード 匯入 amiami 商品</h2>
         <div class="improw">
           <input id="jan" type="text" inputmode="numeric" placeholder="例如 4570232591424"
-                 autocomplete="off" spellcheck="false" aria-label="JANコード">
+                 autocomplete="off" spellcheck="false" aria-label="JANコード" aria-describedby="jan-network">
           <!-- 進度長在按鈕上：按鈕的位置與尺寸本來就固定，忙不忙都不會推到
                任何東西。獨立的進度條不管藏得多好，出現的那一刻都會把下面頂開 -->
-          <button type="button" id="imp-go" class="btn-amber">
+          <button type="button" id="imp-go" aria-describedby="jan-network" class="btn-amber">
             <span class="spin" aria-hidden="true"></span>
             <span class="t">匯入</span>
             <i class="ip" aria-hidden="true"></i>
@@ -97,6 +95,7 @@ function apply(key: Flag, on: boolean) {
         <!-- 這一行本來就預留了高度，寫什麼都不位移 -->
         <div id="imp-status" aria-live="polite">
           <div id="imp-msg"></div>
+          <p id="jan-network">對外查詢僅傳送 JAN、商品編號與公開網址。</p>
         </div>
         <div id="imp-picks" hidden></div>
       </div>
@@ -234,45 +233,6 @@ function apply(key: Flag, on: boolean) {
     </div>
 
   </main>
-
-  <details class="notes">
-    <summary>使用說明與注意事項</summary>
-
-    <ul>
-      <li>每張照片有<b>套框</b>與<b>遮罩</b>兩個開關，可以逐張決定。四種組合的輸出：</li>
-    </ul>
-    <table>
-      <thead><tr><th>套框</th><th>遮罩</th><th>輸出</th></tr></thead>
-      <tbody>
-      <tr><td>關</td><td>關</td><td>原始檔案原樣轉存，副檔名跟著原圖（不重新編碼）</td></tr>
-      <tr><td>關</td><td>開</td><td>原尺寸 ＋ 黑色遮罩</td></tr>
-      <tr><td>開</td><td>關</td><td>1000×1000 ＋ 外框</td></tr>
-      <tr><td>開</td><td>開</td><td>1000×1000 ＋ 黑色遮罩 ＋ 外框</td></tr>
-      </tbody>
-    </table>
-
-    <ul>
-      <li>兩個都開時，預覽有<b>兩個模式</b>：「編輯遮罩」看完整原圖，「調整構圖」看實際輸出。遮罩一定要在<b>完整原圖</b>下確認——只在裁切後的畫面裡看過就把構圖拉遠，原本在畫面外沒遮到的部位會跑進輸出。</li>
-      <li><b>編輯遮罩</b>模式：可按「新增遮罩」或在圖上<b>拖曳</b>新增遮罩。預覽聚焦時用 Enter 切換遮罩、方向鍵移動，按住 Shift 搭配方向鍵調整大小 · <b>點方塊</b>選取後可拖動 · <b>拉邊角的白點</b>調整大小 · 選取後按 <kbd>Delete</kbd> 刪除。虛線黃框是<b>推算</b>的遮罩，位置不對就刪掉。畫面外的暗區<b>會被套框裁掉</b>，但落在那裡的部位仍要遮——構圖隨時可能再拉遠。</li>
-      <li><b>調整構圖</b>模式：<b>外框固定不動</b>，拖曳框裡的照片調位置 · <b>滾輪／捏合</b>縮放 · <b>雙擊</b>回到自動裁切。這個模式看到的就是輸出，而遮罩在這裡是<b>唯讀</b>的，要改請切回「編輯遮罩」。</li>
-      <li>一鍵區的<b>計數就是目前狀態</b>：全部開時開關為開啟、全部關時為關閉、混合時圓鈕停在中間。按下去一律是「全部開啟」，只有在已經全部開啟時才會變成「全部關閉」。「含遮罩」只算<b>真的會畫上遮罩</b>的——開了開關卻一個部位都沒抓到的那張不算，該列會標上紅色的<b>「未偵測」</b>，預覽區也會出示警示。</li>
-      <li>要留意<b>「全部遮罩」的關閉</b>——它一次撤掉整批的遮罩。按下後狀態列會出現<b>「復原」</b>，復原只是把開關寫回去，已偵測的框都還在，不會重跑偵測。<b>下載按鈕也一直寫著含遮罩的張數</b>，按下之前請看一眼。</li>
-      <li><b>輸出命名</b>留白就沿用原檔名；填了之後 ZIP、資料夾與每個檔案都用這個名字，檔案依清單順序編號。ZIP 一律開一層資料夾。</li>
-      <li>每一列最左邊的<b>核取方塊</b>決定這張要不要下載，預設全部都要。取消的那些會淡化、序號變成「–」，也<b>不佔序號</b>——其餘的會連號重排。選到一張沒勾的，預覽區的照片會整張淡化並掛上「不下載」。一鍵區的「全部下載」可以一次全選或全不選。</li>
-      <li>一鍵區的<b>分母固定是「所有能處理的照片」</b>，不會跟著勾選縮。所以你可以先把套框、遮罩整批調好，再回頭決定這次要帶哪幾張；<b>下載按鈕上的張數</b>才是實際會輸出的數量。</li>
-      <li>核取方塊右邊的<b>六點把手</b>可以上下拖曳排序，把手聚焦後按 <kbd>↑</kbd><kbd>↓</kbd> 也能移動；再右邊的<b>數字就是輸出順序</b>，會即時跟著跳。</li>
-      <li>再次選檔是<b>加在後面</b>，不會清掉已經調好的東西。要重來請用右上角的「清空」——它會先要你確認，不會自己逾時，按 <kbd>Esc</kbd> 或「取消」都能退出。</li>
-      <li>本工具遮的是<b>解剖部位</b>，不判斷「這張圖違不違規」，也不保證通過任何平台的審核。</li>
-      <li>胸部偵測相當穩定，<b>私處是最弱的一環</b>（實測召回約一半），請務必逐張確認。</li>
-      <li>左邊可以貼 <b>JANコード</b> 從 amiami 匯入商品圖與說明。匯入會經過 <code>r.jina.ai</code>、<code>images.weserv.nl</code> 與本站的查詢服務（Cloudflare）——<b>送出的只有這個 JAN 與 amiami 的公開網址，你自己的照片不會被送出</b>。amiami 的圖片不發 CORS 標頭也擋一般請求，不經代理就拿不到位元組，畫到畫布上還會讓輸出直接失敗。</li>
-      <li><b>預設查 amiami.jp，取不到或查無時依序改試 amiami.com 英文站、中文站</b>（商品代碼三站共用；只在 amiami.com 上架的商品也找得到）。就算是在備援站搜到的，擷取商品頁時仍會先回 amiami.jp 拿日文原文規格。規格只能從備援站取得時（英文），以<b>內建用語對照表</b>逐行轉成 amiami.jp 的寫法並標明來源；<b>對不上的行保留英文、以底色標出</b>，不做機器翻譯——錯的日文貼上架比英文更糟。英文原文可展開對照。</li>
-      <li><b>失敗訊息會寫明是哪一站、哪一步</b>。遇到 amiami 的 Cloudflare 驗證頁會短暫重抓一次，仍不行就換站；三站都不行時會逐站列出原因。代理服務本身限流時直接停止、不換站——換站也是打同一個代理。</li>
-      <li>查 amiami.com 的次數有上限，太頻繁或當天用完時會<b>寫明多久後再試</b>；若訊息請你通知網站管理者，把整句話傳過去就好。</li>
-      <li>匯入到的<b>商品說明</b>會顯示在右欄，只取商品頁的<b>製品仕様</b>那一段（解説不取），可以「複製全部」。來自 amiami.jp 的文字是<b>原樣日文</b>，不改動；它只出現在畫面上，<b>不會被打包進 ZIP</b>。</li>
-      <li>照片全程在瀏覽器內處理，<b>你的照片不會上傳到任何地方</b>；只有 JAN 匯入會對外發出請求，而且送出的不含任何照片。完全不用匯入的話，全程不會有任何對外連線。</li>
-      <li>iPhone 的 HEIC 檔請用 <b>Safari</b> 開啟本頁，Chrome 無法解碼。</li>
-    </ul>
-  </details>
 
     <div class="jump" v-if="state.length">
       <a href="#card-list"><ListChecks :size="18"/>照片清單</a>
