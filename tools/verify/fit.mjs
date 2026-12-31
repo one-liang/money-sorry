@@ -25,6 +25,7 @@ const OUT_DIR = path.join(HERE, 'out');
 const PORT = 3119;
 
 const MIME = {
+  '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.wasm': 'application/wasm', '.onnx': 'application/octet-stream',

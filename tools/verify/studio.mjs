@@ -32,6 +32,7 @@ const OUT_DIR = path.join(HERE, 'out');
 const PORT = 3113;
 
 const MIME = {
+  '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.wasm': 'application/wasm', '.onnx': 'application/octet-stream',
@@ -972,11 +973,11 @@ const run = async () => {
     check('.btxt 是左右排列',
       await page.evaluate(() =>
         getComputedStyle(document.querySelector('.btxt')).flexDirection === 'row'));
-    check('三列的計數左緣對齊',
+    check('下載、套框、遮罩及完整顯示四列的計數左緣對齊',
       await page.evaluate(() => {
         const xs = [...document.querySelectorAll('.btxt .count')]
           .map(e => Math.round(e.getBoundingClientRect().left));
-        return xs.length === 3 && xs.every(x => x === xs[0]);
+        return xs.length === 4 && xs.every(x => x === xs[0]);
       }));
     check('.lead 的間距是 12px',
       await page.evaluate(() =>

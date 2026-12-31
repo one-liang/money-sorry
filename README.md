@@ -31,6 +31,26 @@
 
 **順序很重要：先遮罩，再套框。** 套框會把圖裁成 1000×1000，先套框的話遮罩座標就對不上了。這條只在**分兩頁做**的時候要自己記——`studio.html` 由程式保證順序，而且全程只做一次 JPEG 編碼（分兩頁會編兩次，多掉一輪畫質）。
 
+## 修改與建置 Studio
+
+直接使用仍可執行 `serve.cmd`。根目錄的 `studio.html` 會載入版控內的 `studio-ui/`，不需要先安裝 Node 套件或重新建置。Studio 與遮罩頁在 file 協定下仍會提示改用 HTTP，套框頁保持單檔可用。
+
+修改介面請用 Node 22.12 以上（本次使用 24）與 npm，在根目錄執行下列指令。
+
+```sh
+npm ci
+npm run dev            # 在 Vite 顯示的網址開 /studio.html
+npm run typecheck
+npm run lint
+npm test
+npm run build          # 更新 studio-ui/，另產生完整 dist/
+npm ci --prefix tools/verify
+cd tools/verify && npx playwright install chromium-headless-shell && cd ../..
+npm run verify:ui      # 在 /money-sorry/ 子路徑驗證 dist，合成素材
+```
+
+`src/` 是 Vue 3 與 TypeScript 介面原始碼。Tailwind CSS 只用於 Studio，按鈕採 [shadcn-vue Button](https://github.com/unovue/shadcn-vue/tree/dev/apps/v4/registry/new-york-v4/ui/button) 的本機原始碼和授權，透過 Reka UI 運作。影像、JAN、排序與檔案生命週期留在 `studio.html`。修改介面後須將重建的 `studio-ui/` 一起提交，讓根目錄靜態服務取得同一版。不要手改編譯檔。發行用的 `dist/` 收錄三頁、本機資源及 `.nojekyll`，不含 Worker 與測試相片。
+
 ## 部署到 GitHub Pages
 
 掛上 Pages 之後走的是 HTTPS，`studio.html` 與 `censor.html` 就不必再跑 `serve.cmd`，點連結即可使用。
@@ -45,13 +65,17 @@
 | `.wasm` 的 MIME 不是 `application/wasm` | 照樣載入（ORT 會退回 ArrayBuffer 方式） |
 | 需要 COOP/COEP 標頭 | **不需要**，推論固定單執行緒、沒用到 SharedArrayBuffer |
 
-首次造訪需下載約 **22MB**（runtime 11MB + 模型 12MB），畫面會顯示下載進度，之後走瀏覽器快取。Pages 每月流量軟上限 100GB，約可支撐數千次全新造訪。
+首次啟用遮罩需下載約 **22MB**（runtime 11MB + 模型 12MB），畫面會顯示下載進度，之後走瀏覽器快取。Pages 每月流量軟上限 100GB，約可支撐數千次全新造訪。
 
 照片依然只在瀏覽器內處理，不會上傳到任何地方——變的只是「網頁本身」來自 GitHub 而非磁碟。`test/` 已被 `.gitignore` 排除，測試素材不會被公開。
 
 ## 使用方式（遮罩＋套框，`studio.html`）
 
-版面是左右兩欄，左欄一張卡＝一件事，右欄是預覽：
+手機加入照片後，用底部的「照片清單」和「預覽與下載」切換位置。預覽標題旁可以逐張前進或後退，數字代表清單位置，包含未勾選的照片。下載按鈕只計入實際輸出的照片。
+
+鍵盤操作可用 Tab 聚焦選檔區，再按 Enter。聚焦預覽後，用方向鍵移動構圖。在編輯遮罩模式按「新增遮罩」會在中央加一個框，可用 Enter 輪流選取，方向鍵移動，Shift 搭配方向鍵調整大小。按 Delete 或「刪除選取的遮罩」可移除。請逐張檢查自動偵測結果。
+
+桌面左欄是批次設定與照片清單，右欄是預覽。
 
 ```
 ┌ 選擇照片 ────────────┐  ┌ 預覽與調整 ──────────┐

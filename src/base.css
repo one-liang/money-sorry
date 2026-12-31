@@ -1,0 +1,1003 @@
+  :root {
+    --brown:  #6b3906;
+    --brown2: #8a4c0c;
+    --amber:  #f8b72a;
+    --amber2: #ffd166;
+    --cream:  #fdf6e8;
+    --ink:    #3d2205;
+    --muted:  #9a7f5c;
+    --line:   #e6d7bd;
+    --ok:     #2f7d4f;
+    --bad:    #b3402c;
+    --warn:   #a9701b;
+    /* 字級：三頁共用同一套級距，不要再出現一次性的數字 */
+    --fs-h1:    26px;
+    --fs-label: 13px;
+    --fs-lead:  13.5px;
+    --fs-body:  13px;
+    --fs-meta:  12px;
+    --fs-badge: 11.5px;
+    --fs-action: 15.5px;
+
+    --note:   #6b5433;
+
+    /* Lucide 圖示（https://lucide.dev/icons）。需要跟著文字變色的地方用 mask，
+       其餘直接內嵌 inline SVG（.ic），一律不使用外部請求。 */
+    --ic-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 64px;
+    background: var(--cream);
+    color: var(--ink);
+    font: 15px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  /* Lucide 圖示以 inline SVG 內嵌，跟著字色走 */
+  .ic {
+    width: 16px; height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: -3px;
+  }
+
+  header { margin-bottom: 28px; }
+  h1 {
+    margin: 0 0 6px;
+    font-size: var(--fs-h1);
+    letter-spacing: .02em;
+    color: var(--brown);
+  }
+  .sub { margin: 0; color: var(--muted); font-size: var(--fs-lead); }
+
+  /* minmax(0, …) 不是裝飾：`1fr` 等同 `minmax(auto, 1fr)`，而 auto 的下限是
+     內容的 min-content。清單裡的檔名籤是 nowrap 的，輸出命名一長（「用這個
+     命名」帶進來的商品名常有 40 字以上）就會把整條左欄的下限撐大，兩欄加起來
+     超過 .wrap 的寬度而爆版。改成 0 之後，軌道永遠只拿它該拿的那一份 */
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+  /* 清單一長，點最下面那張還得捲回最上面才看得到預覽。讓整個右欄跟著捲。
+     sticky 掛在**右欄本身**（grid item）而不是裡面的預覽面板：掛在內層面板
+     上的話，商品說明是它的靜態兄弟，會被這個定位元素蓋住。
+     grid item 的 sticky 包含區塊是「格線區域」＝整列的高度，所以不必也不能
+     把右欄拉伸（`.grid` 的 align-items: start 正是需要的）。
+     max-height 不能省：面板在 420px 欄寬下約 620px 高，1366×768 的筆電放不下，
+     沒有它「打包下載」會被切在視窗外。用 dvh 而非 vh——手機瀏覽器的網址列
+     會吃掉 vh 算進去的那一段。 */
+  @media (min-width: 961px) {
+    #side {
+      position: sticky;
+      top: 14px;
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+  }
+
+  .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  /* 一張卡＝一個功能群組。同一欄裡的卡片一律用這個間距，兩欄才會對得起來 */
+  .panel + .panel { margin-top: 18px; }
+  .panel h2 {
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--fs-label);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .panel h2 .fill { flex: 1; }
+
+  /* ---- 需要 server 的告示 ---- */
+  #protocol-gate {
+    display: none;
+    margin-bottom: 22px;
+    padding: 18px 20px;
+    border: 1px solid #e8c9b8;
+    border-left: 3px solid var(--bad);
+    border-radius: 0 12px 12px 0;
+    background: #fff6f2;
+  }
+  #protocol-gate.show { display: block; }
+  #protocol-gate strong { color: var(--bad); display: block; margin-bottom: 6px; font-size: var(--fs-action); }
+  #protocol-gate p { margin: 6px 0; font-size: var(--fs-body); color: var(--note); }
+  #protocol-gate code {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: var(--fs-body)/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--brown);
+  }
+
+  /* ---- 模型載入狀態：延遲載入，開了遮罩才出現 ----
+     這一條原本躺在版面流裡，第一次開遮罩才 display:none → flex，會把整個
+     .grid 往下推一整條的高度。改成 fixed 的浮動列：它本來就不參與版面流，
+     顯隱走 opacity/visibility 而不是 display，版面位移因此歸零。 */
+  #model-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    z-index: 60;
+    display: flex;
+    width: max-content;
+    max-width: min(520px, calc(100vw - 32px));
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--line);
+    font-size: var(--fs-body);
+    color: var(--muted);
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 10px 30px rgba(107, 57, 6, .18);
+    transform: translateX(-50%) translateY(12px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .18s, transform .18s, visibility .18s;
+  }
+  #model-bar.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+  }
+  @media (prefers-reduced-motion: reduce) { #model-bar { transition: none; } }
+  #model-bar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+  #model-bar.ready .dot { background: var(--ok); }
+  #model-bar.fail  .dot { background: var(--bad); }
+  #model-bar.fail  { color: var(--bad); }
+  #model-msg { flex: none; }
+  #model-progress {
+    flex: 1;
+    height: 6px;
+    min-width: 60px;
+    border-radius: 999px;
+    background: #f0e4cd;
+    overflow: hidden;
+    display: none;
+  }
+  #model-bar.loading #model-progress { display: block; }
+  #model-progress i {
+    display: block; height: 100%; width: 0;
+    border-radius: 999px; background: var(--amber);
+    transition: width .2s ease-out;
+  }
+  #model-pct { flex: none; font-variant-numeric: tabular-nums; color: var(--muted); display: none; }
+  #model-bar.loading #model-pct { display: block; }
+
+  /* ---- drop zone ---- */
+  #drop {
+    border: 2px dashed var(--line);
+    border-radius: 12px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: #fffdf8;
+  }
+  #drop:hover, #drop.hot { border-color: var(--amber); background: #fffaf0; }
+  #drop strong { display: block; font-size: var(--fs-action); color: var(--brown); margin-bottom: 4px; }
+  #drop small { color: var(--muted); font-size: var(--fs-meta); }
+  #drop.off { opacity: .45; cursor: not-allowed; }
+  #picker { display: none; }
+
+  /* ---- 清空：次要動作，刻意不與一鍵並排 ---- */
+  #clear {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    font: 600 var(--fs-meta)/1.5 var(--font);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #clear .ic { width: 13px; height: 13px; vertical-align: 0; }
+  #clear:hover:not(:disabled) { color: var(--bad); border-color: #e8c9b8; background: #fff6f2; }
+  /* 圖示走 currentColor（見 .ic），所以這裡只改 color，別另外指定給 .ic——
+     一旦兩邊分開設，hover 換了底色而圖示沒跟著換，就會變成白底白線消失掉 */
+  #clear.arm,
+  #clear.arm:hover:not(:disabled) { color: #fff; border-color: var(--bad); }
+  #clear.arm { background: var(--bad); }
+  #clear.arm:hover:not(:disabled) { background: #99361f; }
+  #clear:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* 確認狀態沒有逾時，一定要有明確的退出路徑 */
+  #clear-cancel {
+    flex: none;
+    margin-left: 6px;
+    padding: 4px 11px;
+    font: 600 var(--fs-meta)/1.5 var(--font);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #clear-cancel:hover { color: var(--brown); background: #fffaf0; }
+  #clear-cancel:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  #clear-cancel[hidden] { display: none; }
+
+  /* ---- 輸出命名 ---- */
+  /* 還沒選照片時，這幾塊都是空轉的控制項——連同它們所屬的整張卡一起藏起來，
+     讓選檔與匯入是唯一的兩個動作 */
+  #naming[hidden], #bulk[hidden], #clear[hidden],
+  #card-output[hidden], #card-list[hidden] { display: none; }
+
+  /* 同一張卡內，商品名稱與命名欄之間的距離；沒有商品名稱時它是第一個元素 */
+  #imp-name:not([hidden]) + #naming { margin-top: 14px; }
+  #naming label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+  #oname {
+    width: 100%;
+    padding: 9px 12px;
+    font: var(--fs-lead)/1.4 var(--font);
+    color: var(--ink);
+    background: #fffdf8;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+  #oname:focus { outline: 2px solid var(--amber); outline-offset: -1px; border-color: var(--amber); }
+
+  /* ---- 從 JAN 匯入 ---- */
+  /* 卡片邊界已經在做分區，不再需要自己的 border-top ——留著會變成雙重分隔 */
+  .improw { display: flex; gap: 8px; }
+  #jan {
+    flex: 1; min-width: 0;
+    padding: 9px 12px;
+    font: var(--fs-lead)/1.4 var(--font);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    background: #fffdf8;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+  #jan:focus { outline: 2px solid var(--amber); outline-offset: -1px; border-color: var(--amber); }
+  /* 匯入區塊的兩顆按鈕（「匯入」與「用這個命名」）性質相同，共用同一套外觀。
+     原本各寫一份，藥丸形與圓角矩形並排看起來像兩種不同層級的控制項 */
+  .btn-amber {
+    flex: none;
+    padding: 9px 16px;
+    font: 600 var(--fs-body)/1.5 var(--font);
+    color: var(--brown);
+    background: var(--amber2);
+    border: 1px solid var(--amber);
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .btn-amber:hover:not(:disabled) { filter: brightness(1.04); }
+  .btn-amber:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .btn-amber:disabled { opacity: .5; cursor: not-allowed; }
+
+  #imp-status { margin-top: 7px; }
+  #imp-msg { min-height: 17px; font: var(--fs-meta)/1.5 var(--font); color: var(--muted); }
+  #imp-msg.err  { color: var(--bad); }
+  #imp-msg.done { color: var(--ok); font-weight: 600; }
+
+  /* 匯入的進度長在按鈕裡。獨立的進度條不管藏得多好，出現的那一刻都會把
+     底下的兩張卡一起往下頂；按鈕本來就佔著這個位置，忙不忙都一樣大。
+     這些規則一律掛在 #imp-go，別污染共用 .btn-amber 的另一顆 */
+  #imp-go {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    /* 「匯入」與「匯入中 ＋ spinner」的內容寬差了 64 vs 98px，沒有 min-width
+       的話旁邊 flex:1 的輸入框會在每次匯入時被擠窄一次——那也是位移。
+       這個值必須**大於忙碌時的內容寬**，兩種狀態才會一樣寬；留一點餘裕
+       給字體不同的機器。[13d] 有一條斷言在守這件事 */
+    min-width: 112px;
+  }
+  #imp-go .spin { display: none; flex: none; width: 13px; height: 13px; }
+  #imp-go.busy .spin {
+    display: block;
+    border: 2px solid rgba(107, 57, 6, .25);
+    border-top-color: var(--brown);
+    border-radius: 50%;
+    animation: imp-spin .7s linear infinite;
+  }
+  @keyframes imp-spin { to { transform: rotate(360deg); } }
+  /* 進度線壓在按鈕內緣底部，用 transform 成長不動 width */
+  #imp-go .ip {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: var(--brown2);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .25s ease-out;
+  }
+  /* 比例未知（請求送出去了，還不知道要多久）：來回掃，別假裝知道百分比 */
+  #imp-go.wait .ip { transition: none; animation: imp-sweep 1.2s ease-in-out infinite; }
+  @keyframes imp-sweep {
+    0%   { transform: translateX(-40%) scaleX(.4); }
+    100% { transform: translateX(140%) scaleX(.4); }
+  }
+  /* 忙碌不是停用——別讓整顆褪成半透明，那看起來像壞掉 */
+  #imp-go.busy:disabled { opacity: 1; cursor: progress; }
+  @media (prefers-reduced-motion: reduce) {
+    #imp-go.busy .spin { animation: none; }
+    #imp-go.wait .ip { animation: none; transform: scaleX(.4); }
+    #imp-go .ip { transition: none; }
+  }
+
+  /* 同一個 JAN 可能對應予約／再販／中古多筆。自動挑一筆的話，
+     使用者要到上架後才會發現拿錯商品——所以一律讓人選 */
+  #imp-picks { margin-top: 10px; display: grid; gap: 8px; }
+  #imp-picks[hidden], #imp-name[hidden], #import[hidden] { display: none; }
+  /* 候選卡叫 .cand 而不是 .pick：.pick 是清單列的核取方塊，全域寫死 20×20，
+     候選卡曾因同名被壓成 20px 寬——名稱消失、縮圖疊成一直排 */
+  .cand {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 11px;
+    width: 100%;
+    padding: 9px 10px 9px 9px;
+    text-align: left;
+    font: var(--fs-meta)/1.5 var(--font);
+    color: var(--ink);
+    background: #fffdf8;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  .cand:hover { border-color: var(--amber); background: #fffaf0; }
+  .cand:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .cand img { width: 52px; height: 52px; object-fit: cover; background: #f6ecd9; border-radius: 7px; }
+  /* 名稱完整換行、不截斷：兩筆候選的差異常常就在被 … 吃掉的那一段 */
+  .cand .cn { display: block; font: 600 var(--fs-body)/1.45 var(--font); overflow-wrap: anywhere; }
+  /* 只有這一筆才有的那段字。共同的前後綴一律不標——標了等於沒標 */
+  /* inline-block＋max-width：【…】整段受禁則保護、不肯斷行，窄欄（實測 400px）會溢出 9px；
+     改成自己的框，太窄時在框內換行 */
+  .cand .cn mark { display: inline-block; max-width: 100%; padding: 0 2px; color: var(--brown); background: #ffe7a3; border-radius: 3px; }
+  .cand .cm { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 4px; color: var(--muted); }
+  .cand .gc { font: var(--fs-badge)/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: -.01em; }
+  .cand .pr { color: var(--ink); font-weight: 600; }
+  .cand .pr small { margin-left: 3px; font-weight: 400; color: var(--muted); }
+  .cand .ptag {
+    padding: 0 7px;
+    font: 600 var(--fs-badge)/1.6 var(--font);
+    font-style: normal;
+    color: var(--warn);
+    background: #fff6e2;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  /* 「這是可以按的」要看得出來——整張卡都能按，右側這顆只是把它說出來 */
+  .cand .go {
+    padding: 4px 10px;
+    font: 600 var(--fs-meta)/1.4 var(--font);
+    color: var(--brown);
+    background: var(--amber2);
+    border: 1px solid var(--amber);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .cand-cancel {
+    justify-self: start;
+    padding: 2px 2px;
+    font: var(--fs-meta)/1.5 var(--font);
+    color: var(--muted);
+    background: none;
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .cand-cancel:hover { color: var(--brown); }
+  .cand-cancel:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; border-radius: 4px; }
+
+  /* 光有一行商品名稱看不出那是什麼，所以補一行小標題 */
+  #imp-name .k {
+    margin-bottom: 5px;
+    font-size: var(--fs-meta);
+    letter-spacing: .04em;
+    color: var(--muted);
+  }
+  #imp-name .r { display: flex; align-items: center; gap: 8px; }
+  #imp-name .t {
+    flex: 1; min-width: 0;
+    font: var(--fs-body)/1.5 var(--font);
+    color: var(--note);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* ---- 一鍵：toggle ＋ 計數 ----
+     原本是「標籤 ⟷ 大片留白 ⟷ 兩顆分段按鈕」的左右對峙，中間那段空白是
+     .count { flex: 1 } 撐出來的。改成 toggle 在左、文字在右，計數當成標籤的
+     說明文字排在下方——三列因此靠左收攏成一塊，不再有橫向的空洞。 */
+  /* 整批套用是「照片清單」卡裡的次級區塊，所以保留自己的小標題但不再畫線 */
+  #bulk { margin-bottom: 4px; }
+  .bulkhead {
+    margin-bottom: 9px;
+    font-size: var(--fs-meta);
+    letter-spacing: .04em;
+    color: var(--muted);
+  }
+  .brow { display: flex; align-items: center; gap: 12px; }
+  .brow + .brow { margin-top: 10px; }
+  .btxt { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+  /* min-width 不是裝飾：三個標籤現在剛好都四個字，靠自然寬度就對齊了，
+     但只要有一個改字數，三列的計數就會參差 */
+  .btxt .lbl { flex: none; min-width: 4.2em; font: 600 var(--fs-body)/1.4 var(--font); color: var(--brown); }
+  /* 計數才是狀態的權威來源，等寬數字讓三列的分數上下對齊 */
+  .btxt .count {
+    font: var(--fs-meta)/1.5 var(--font);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .btxt .count b { color: var(--brown); font-weight: 700; }
+
+  /* role="checkbox" 而不是 switch：ARIA 不允許 switch 用 aria-checked="mixed"，
+     而「部分開啟」在這裡是常態。逐列的 .pick 也是 checkbox，兩者語意一致。 */
+  .tg {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    width: 40px;
+    height: 22px;
+    padding: 0;
+    background: #e6dac2;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .16s;
+  }
+  /* 視覺 40×22，命中區用 ::before 撐到 44×44，比照 .pick 與 .grip 的手法 */
+  .tg::before { content: ''; position: absolute; inset: -11px -2px; }
+  .tg i {
+    position: absolute;
+    left: 2px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(107, 57, 6, .28);
+    transition: transform .16s;
+  }
+  .tg[aria-checked="true"]  { background: var(--amber); }
+  .tg[aria-checked="true"] i { transform: translateX(18px); }
+  /* 部分開啟：圓鈕停在正中間，軌道用淺一階的琥珀——一眼能跟全開／全關區分 */
+  .tg[aria-checked="mixed"]  { background: var(--amber2); box-shadow: inset 0 0 0 1px var(--amber); }
+  .tg[aria-checked="mixed"] i { transform: translateX(9px); }
+  .tg:hover:not(:disabled) { filter: brightness(1.04); }
+  .tg:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
+  .tg:disabled { opacity: .4; cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) { .tg, .tg i { transition: none; } }
+
+  /* ---- file list ---- */
+  /* 沒指定欄的話這裡是一條「auto」的隱含軌道，也就是由內容決定寬度——
+     檔名籤一長，每一列就跟著超出面板。同 .grid 的理由，把下限釘回 0 */
+  #list {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  #list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fffdf8;
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  #list li:hover { border-color: var(--amber); background: #fffaf0; }
+  #list li.sel {
+    border-color: var(--amber);
+    background: #fff6e0;
+    box-shadow: inset 0 0 0 1px var(--amber);
+  }
+  #list li:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
+
+  /* 未勾選下載：整列退到背景，但檔名與縮圖仍要看得清楚——這不是「停用」，
+     是「這一批不帶它」，隨時會被勾回來。放在 .sel 之後，兩者特異度相同 */
+  #list li.off { background: #faf6ee; }
+  #list li.off.sel { background: #f7efe0; }
+  #list li.off:hover { background: #fdf8ef; }
+  #list li.off .thumb,
+  #list li.off .meta,
+  #list li.off .chips { opacity: .45; }
+
+  /* 拖曳中那一列浮起來，其餘用 FLIP 滑開，落點就是它現在停的位置 */
+  #list li.dragging {
+    position: relative;
+    z-index: 5;
+    border-color: var(--amber);
+    background: #fff;
+    box-shadow: 0 12px 26px rgba(107, 57, 6, .20), 0 2px 6px rgba(107, 57, 6, .10);
+    transition: none;
+  }
+  #list.sorting li { user-select: none; }
+  #list.sorting li:not(.dragging):hover { border-color: var(--line); background: #fffdf8; }
+
+  /* 序號與把手是兩件不同的東西：序號是唯讀讀數（決定 ZIP 內的編號），
+     把手才是控制項。合在同一個 <button> 裡會讓數字看起來可以按，
+     螢幕閱讀器也只念得到「拖曳排序」而吃掉數字。 */
+  /* 前導欄本身不上底色——共用底色會讓兩者又黏回一個區塊。
+     序號留在列的底色上（純文字），把手自己是一塊獨立的晶片。 */
+  .lead {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+  }
+
+  /* 「要不要下載」與「怎麼處理」是不同層級的決定，所以用核取方塊而不是
+     第三顆晶片——晶片是直欄排列，加第三顆會把每一列撐高約 29px。
+     這個位置也對：序號就是輸出順序，「會不會有序號」該緊鄰著它 */
+  .pick {
+    position: relative;
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px; height: 20px;
+    padding: 0;
+    background: #fffdf8;
+    border: 1.5px solid #d9c7a6;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  /* 視覺是 20×20，命中區用 ::before 撐到 44×44，比照 .grip 的手法 */
+  .pick::before { content: ''; position: absolute; inset: -12px; }
+  .pick .ic { width: 13px; height: 13px; stroke-width: 3.2; color: transparent; }
+  .pick.on { background: var(--amber); border-color: #d9970f; }
+  .pick.on .ic { color: var(--brown); }
+  .pick:hover:not(:disabled) { border-color: var(--amber); }
+  .pick:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
+  .pick:disabled { opacity: .3; cursor: not-allowed; }
+
+  /* 置中而不是靠右：三件東西的間距由 .lead 的 gap 決定，靠右會讓數字
+     在自己的 26px 裡偏向一側，看起來與把手的距離比與核取方塊的近 */
+  .ord {
+    flex: none;
+    width: 26px;
+    text-align: center;
+    font: 700 18px/1.1 var(--font);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+    color: var(--brown);
+    cursor: default;
+  }
+  .ord.none { color: #bda98a; font-weight: 600; font-size: 15px; }
+
+  /* 與 .pick 同尺寸：兩者都是前導欄裡的控制項，大小不同會讀成不同層級 */
+  .grip {
+    position: relative;
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    /* 靜態就有底色：觸控裝置沒有 hover，把手必須在靜止時就看得出是控制項 */
+    background: #f2e9d8;
+    border: none;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
+    transition: background .12s;
+  }
+  /* 視覺是 20×20，命中區用 ::before 撐到 44×44，與 .pick 同一套手法。
+     touch-action: none 只留在這裡——整條前導欄都設的話，手機從清單
+     左緣往上滑會完全捲不動。 */
+  .grip::before { content: ''; position: absolute; inset: -12px; }
+  .grip:hover { background: var(--amber2); }
+  .grip:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  li.sel .grip { background: #f7e2b4; }
+  li.dragging .grip { cursor: grabbing; background: var(--amber); }
+  .grip .ic { width: 13px; height: 13px; color: #9c8258; stroke-width: 2.6; }
+  .grip:hover .ic, li.dragging .grip .ic { color: var(--brown); }
+
+  #list img.thumb {
+    width: 48px; height: 48px;
+    object-fit: cover;
+    border-radius: 7px;
+    background: var(--line);
+    flex: none;
+  }
+  #list .meta { min-width: 0; flex: 1; }
+  #list .name {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: var(--fs-lead);
+  }
+  #list .dim { color: var(--muted); font-size: var(--fs-meta); }
+  #list .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  #list .badge {
+    font-size: var(--fs-badge); padding: 2px 8px; border-radius: 999px;
+    background: #f2ead9; color: var(--muted); white-space: nowrap;
+  }
+  /* 檔名籤是唯一可能很長的那一個。min-width: 0 不能省——flex 項目的自動最小
+     尺寸是 min-content，光給 max-width 壓不住 nowrap 的文字。完整檔名掛在
+     title 上，截斷的是顯示不是資訊 */
+  #list .badge.file {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #list .badge.ok   { background: #e4f2e9; color: var(--ok); }
+  #list .badge.bad  { background: #f8e5e1; color: var(--bad); }
+  #list .badge.warn { background: #fdf0da; color: var(--warn); }
+
+  /* 開關晶片：亮＝開、暗＝關。純文字，不放 icon——兩個字已經說得比圖示清楚，
+     而在這個尺寸下的線稿圖示只是讓晶片變寬 */
+  .chips { flex: none; display: flex; flex-direction: column; gap: 4px; }
+  .chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 52px;
+    padding: 4px 12px;
+    font: 600 var(--fs-badge)/1.5 var(--font);
+    color: #b6a389;
+    background: #f4eddf;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .chip:hover { border-color: var(--line); }
+  .chip:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .chip.on { color: var(--brown); background: var(--amber2); border-color: var(--amber); }
+  .chip.censor.on { color: #fff; background: #4a4a4a; border-color: #2e2e2e; }
+  .chip.fit.on { color: #fff; background: var(--brown2); border-color: var(--brown); }
+
+  /* ---- preview ---- */
+  #modes {
+    display: none;
+    gap: 2px;
+    margin-bottom: 10px;
+    padding: 3px;
+    background: #f6ecd9;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+  #modes.show { display: flex; }
+  #modes button {
+    flex: 1;
+    padding: 6px 10px;
+    font: 600 var(--fs-body)/1.4 var(--font);
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #modes button[aria-pressed="true"] {
+    color: var(--brown);
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(107, 57, 6, .12);
+  }
+
+  #stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: repeating-conic-gradient(#f4ecdd 0 25%, #fffdf8 0 50%) 50% / 22px 22px;
+    display: grid;
+    place-items: center;
+    touch-action: pan-y;
+  }
+  /* 游標與 touch-action 拆成兩個 class。合在一起的話，正方形照片在 100%
+     時兩軸的可平移餘裕都是 0，.movable 不成立，游標就停在預設的箭頭上——
+     但這個模式明明是可以拖的（一縮放就有餘裕）。抓手要看模式，不看餘裕。 */
+  #stage.movable { touch-action: none; }
+  #stage.framing #pview { cursor: grab; }
+  #stage.framing.grabbing #pview { cursor: grabbing; }
+  /* 編輯遮罩模式：手指歸編輯用，且游標是十字 */
+  #stage.censoring { touch-action: none; }
+  #stage.censoring #pview { cursor: crosshair; }
+
+  /* 三層：可平移縮放的照片 / 跟著照片走的遮罩 / 固定不動的外框 */
+  #pview {
+    position: absolute;
+    inset: 0;
+    display: none;
+    overflow: hidden;
+    background: #fff;
+    transition: opacity .12s;
+  }
+  #stage.has #pview { display: block; }
+  #stage.busy #pview { opacity: .35; }
+  #pphoto, #pboxes {
+    position: absolute;
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+  #pboxes { pointer-events: none; }
+  #pframe {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    transition: opacity .12s;
+  }
+  /* 編輯遮罩時外框淡出——它擋住的正是要確認的區域 */
+  #stage.censoring #pframe { opacity: .12; }
+  #stage.noframe #pframe { display: none; }
+  /* 沒套框的完整顯示輸出是透明 PNG：拿掉白底，讓舞台的棋盤格透出來 */
+  #stage.clear #pview { background: transparent; }
+
+  /* 編輯遮罩時標出哪些區域會被套框裁掉 */
+  #cropline {
+    position: absolute;
+    display: none;
+    border: 2px dashed var(--amber);
+    box-shadow: 0 0 0 9999px rgba(61, 34, 5, .28);
+    pointer-events: none;
+  }
+  #stage.censoring.willcrop #cropline { display: block; }
+
+  #stage .hint { color: var(--muted); font-size: var(--fs-body); text-align: center; padding: 0 24px; }
+  #stage.has .hint { display: none; }
+
+  /* 沒勾選下載時，整張照片退到背景並掛上標籤。這件事必須在照片本身上說——
+     有人會在一張根本不會輸出的圖上花十分鐘調構圖與遮罩 */
+  #stage.unpicked #pview { opacity: .45; filter: grayscale(.35); }
+  #offtag {
+    position: absolute;
+    top: 10px; left: 10px;
+    z-index: 3;
+    padding: 4px 11px;
+    font: 600 var(--fs-badge)/1.5 var(--font);
+    color: var(--brown);
+    background: rgba(255, 253, 248, .94);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow: 0 2px 10px rgba(107, 57, 6, .16);
+  }
+  #offtag[hidden] { display: none; }
+
+  /* 浮在照片右下角而不是自己佔一行——那一行原本要跟檔名搶寬度，
+     而檔名現在是圖說，該獨佔一整行並置中 */
+  #zoombar {
+    position: absolute;
+    right: 10px; bottom: 10px;
+    z-index: 3;
+    display: none;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    background: rgba(255, 253, 248, .94);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    box-shadow: 0 2px 10px rgba(107, 57, 6, .16);
+  }
+  #zoombar.show { display: flex; }
+  #zoombar .zb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px; height: 26px;
+    padding: 0;
+    font: 600 15px/1 var(--font);
+    color: var(--brown);
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #zoombar .zb .ic { width: 15px; height: 15px; vertical-align: 0; }
+  #zoombar .zb:hover:not(:disabled) { background: #fff2d8; }
+  #zoombar .zb:disabled { color: #cbbb9c; cursor: not-allowed; }
+  #zoombar .zb:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  #zoombar .lvl {
+    width: auto; min-width: 48px;
+    font: 600 var(--fs-meta)/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  /* 舞台與檔名是一組 figure／figcaption：檔名在說明上面那張圖是誰 */
+  #fig { margin: 0; }
+  #pname {
+    margin-top: 9px;
+    min-height: 18px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+    text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  /* 中性的讀數：幾個遮罩、遮蓋多少。警示不放這裡 */
+  #detail {
+    margin-top: 4px;
+    min-height: 17px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* 警示自己一條，有底色有圖示。原本它跟遮罩統計共用同一種淡色小字，
+     「未偵測到任何部位」跟「3 個遮罩」長得一樣，等於沒有警示 */
+  #alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 9px 13px;
+    border-radius: 9px;
+    font: 600 var(--fs-body)/1.6 var(--font);
+    color: var(--warn);
+    background: #fdf0da;
+    border: 1px solid #f1d9a8;
+  }
+  #alert .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; stroke-width: 2.2; }
+  #alert.bad { color: var(--bad); background: #f8e5e1; border-color: #eec7bf; }
+  #alert[hidden] { display: none; }
+
+  #go {
+    margin-top: 16px;
+    width: 100%;
+    padding: 14px 18px;
+    font: 600 var(--fs-action)/1 var(--font);
+    color: var(--brown);
+    background: var(--amber);
+    border: none;
+    border-bottom: 3px solid #d9970f;
+    border-radius: 11px;
+    cursor: pointer;
+    transition: filter .12s, transform .06s;
+  }
+  #go:hover:not(:disabled) { filter: brightness(1.05); }
+  #go:active:not(:disabled) { transform: translateY(1px); border-bottom-width: 2px; }
+  #go:disabled { background: #ece2cf; color: #b6a389; border-bottom-color: #ddd0b8; cursor: not-allowed; }
+
+  #statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    min-height: 20px;
+    font-size: var(--fs-body);
+    color: var(--muted);
+    text-align: center;
+  }
+  #status.done { color: var(--ok); font-weight: 600; }
+  #status.err  { color: var(--bad); }
+
+  /* 復原只掛在「遮罩全關」上——那是四顆一鍵裡唯一可能造成漏遮的 */
+  #undo {
+    flex: none;
+    padding: 3px 11px;
+    font: 600 var(--fs-meta)/1.5 var(--font);
+    color: var(--brown);
+    background: var(--amber2);
+    border: 1px solid var(--amber);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #undo:hover { filter: brightness(1.04); }
+  #undo:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  #undo[hidden] { display: none; }
+
+  /* ---- 商品說明（可複製的面板） ---- */
+  #expanel[hidden] { display: none; }
+  /* 面板不放標題——商品名稱在左欄的輸出命名卡上，這裡重複一次只是佔位。
+     剩下的「複製全部」靠右，維持與其他面板一致的動作位置 */
+  #expanel .exphead { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+  #exp-copy {
+    flex: none;
+    padding: 4px 11px;
+    font: 600 var(--fs-meta)/1.5 var(--font);
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #exp-copy:hover { color: var(--brown); border-color: var(--amber); }
+  #exp-copy:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  /* 多商品時區塊之間唯一的界線——面板已經不放商品名稱了 */
+  .exp-item + .exp-item { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  /* 段落標題與內文只差 0.5px 的話等於沒差。改用藥丸標籤，配色沿用清單的
+     .badge.warn，不發明新顏色 */
+  .exp-h {
+    display: inline-block;
+    margin-bottom: 4px;
+    padding: 2px 9px;
+    font: 600 var(--fs-badge)/1.6 var(--font);
+    color: var(--warn);
+    background: #fdf0da;
+    border-radius: 999px;
+  }
+  /* 日文原樣保留，換行來自頁面原本的逐行（markdown 的行尾硬換行）——所以要 pre-wrap */
+  .exp-b {
+    margin: 2px 0 0;
+    font: var(--fs-body)/1.75 var(--font);
+    color: var(--note);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .exp-none { font: var(--fs-body)/1.6 var(--font); color: var(--bad); }
+  /* 規格來自備援站時的警示；與 .exp-none 同一個「要注意」的顏色，不發明新顏色 */
+  .exp-src { margin-bottom: 6px; font: 600 var(--fs-meta)/1.5 var(--font); color: var(--bad); }
+  /* 對照表對不上、保留英文的行。底色沿用 .badge.warn，不發明新顏色；只在畫面上，複製出去是純文字 */
+  .exp-en { background: #fdf0da; color: var(--warn); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  /* 英文原文供對照，預設收合，不進「複製全部」 */
+  .exp-orig { margin-top: 8px; }
+  .exp-orig summary { font: 600 var(--fs-meta)/1.5 var(--font); color: var(--muted); cursor: pointer; }
+  .exp-orig summary:focus-visible { outline: 2px solid var(--brown2); outline-offset: 1px; }
+  .exp-orig .exp-b { color: var(--muted); }
+
+  .notes { margin: 22px 0 0; border-left: 3px solid var(--amber); background: #fffaf0; border-radius: 0 10px 10px 0; }
+  .notes > summary {
+    padding: 11px 18px;
+    cursor: pointer;
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: .08em;
+    color: var(--muted);
+    list-style: none;
+  }
+  .notes > summary::-webkit-details-marker { display: none; }
+  .notes > summary::before {
+    content: '';
+    display: inline-block;
+    width: 14px; height: 14px;
+    margin-right: 7px;
+    vertical-align: -2px;
+    background: currentColor;
+    -webkit-mask: var(--ic-chevron) center / 14px no-repeat;
+    mask: var(--ic-chevron) center / 14px no-repeat;
+    transition: transform .18s cubic-bezier(.2,.8,.2,1);
+  }
+  .notes[open] > summary::before { transform: rotate(90deg); }
+  .notes > summary:hover { color: var(--brown); }
+  .notes ul { margin: 0; padding: 0 18px 14px 36px; }
+  .notes li { font-size: var(--fs-body); color: var(--note); margin: 3px 0; }
+  .notes table { margin: 4px 18px 14px 36px; border-collapse: collapse; font-size: var(--fs-body); color: var(--note); }
+  .notes th, .notes td { padding: 4px 12px 4px 0; text-align: left; }
+  .notes th { color: var(--muted); font-weight: 600; }
