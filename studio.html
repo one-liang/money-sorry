@@ -807,8 +807,8 @@ window.startStudio = function (publish, position) {
    * 依目前清單順序算出每一筆的輸出名。
    * 失敗的檔案不佔序號——留洞會讓人以為漏抓了檔案。
    */
-  function plan() {
-    const ready = items.filter(outputtable);
+  function plan(order = items) {
+    const ready = order.filter(outputtable);
     const base = sanitize(oname.value);
     const pad = String(ready.length).length;
     const folder = base || ('money-sorry-' + MS.stamp());
@@ -1518,29 +1518,34 @@ window.startStudio = function (publish, position) {
   }
 
   /** item → 輸出檔名。整欄重寫時算一次就好，不要每一列各算一次 */
-  function nameMap() {
+  function nameMap(order) {
     const m = new Map();
-    for (const e of plan().entries) m.set(e.item, e.name);
+    for (const e of plan(order).entries) m.set(e.item, e);
     return m;
+  }
+
+  function markOrder(item, map) {
+    // 序號是這一列最該一眼看到的東西——它決定 ZIP 裡的排序。
+    // 序號本身 aria-hidden，所以「不會輸出」這件事必須寫進 li 的 aria-label，
+    // 否則螢幕閱讀器只聽得到檔名，完全感知不到那個視覺上的「–」
+    const ord = map.get(item)?.n || 0;
+    const text = ord > 0 ? String(ord).padStart(String(map.size).length, '0') : '–';
+    if (item.ordEl.textContent !== text) item.ordEl.textContent = text;
+    item.ordEl.classList.toggle('none', ord <= 0);
+    // 「沒被勾」與「壞掉了」在視覺上都是那個 –，但它們是兩件完全不同的事，
+    // 螢幕閱讀器上必須分得出來
+    item.li.setAttribute('aria-label',
+      (ord > 0 ? `第 ${ord} 張，` : (decodable(item) ? '未勾選下載，' : '不會輸出，')) + item.file.name);
   }
 
   /** 只重畫某一列的文字與標籤，不動 DOM 結構（排序中不能整批重建） */
   function markRow(item, names) {
     if (!item.li) return;
     const map = names || nameMap();
-    const mine = map.get(item);
+    const entry = map.get(item);
+    const mine = entry?.name;
 
-    // 序號是這一列最該一眼看到的東西——它決定 ZIP 裡的排序。
-    // 序號本身 aria-hidden，所以「不會輸出」這件事必須寫進 li 的 aria-label，
-    // 否則螢幕閱讀器只聽得到檔名，完全感知不到那個視覺上的「–」
-    const ord = [...map.keys()].indexOf(item) + 1;
-    item.ordEl.textContent = ord > 0 ? String(ord).padStart(String(map.size).length, '0') : '–';
-    item.ordEl.classList.toggle('none', ord <= 0);
-    // 「沒被勾」與「壞掉了」在視覺上都是那個 –，但它們是兩件完全不同的事，
-    // 螢幕閱讀器上必須分得出來
-    item.li.setAttribute('aria-label',
-      (ord > 0 ? `第 ${ord} 張，` : (decodable(item) ? '未勾選下載，' : '不會輸出，')) + item.file.name);
-
+    markOrder(item, map);
     item.dimEl.textContent = (item.file.size / 1024).toFixed(0) + ' KB'
       + (item.measure ? ` · ${item.measure.w}×${item.measure.h}` : '');
 
@@ -1589,6 +1594,7 @@ window.startStudio = function (publish, position) {
   }
 
   function render() {
+    if (sorting) cancelSort();
     list.innerHTML = '';
     const names = nameMap();
     items.forEach((item, i) => {
@@ -1598,11 +1604,6 @@ window.startStudio = function (publish, position) {
       if (i === selected) li.classList.add('sel');
       li._item = item;
       item.li = li;
-
-      // 序號：唯讀讀數，不可聚焦、不接指標事件。aria-hidden 是因為
-      // li 的 aria-label 已經念過「第 N 張」，否則數字會被念兩次
-      const lead = document.createElement('div');
-      lead.className = 'lead';
 
       // 要不要下載。狀態一律由 markRow 從 item.pickOn 同步，不能只在這裡寫死——
       // 追加檔案與模型載入失敗都會整欄 render() 重建，寫死會讓已取消的勾選復原
@@ -1620,13 +1621,12 @@ window.startStudio = function (publish, position) {
       const grip = document.createElement('button');
       grip.type = 'button';
       grip.className = 'grip';
-      grip.title = '拖曳排序（聚焦後可用 ↑↓）';
-      grip.setAttribute('aria-label', '拖曳排序');
+      grip.title = '拖曳排序，點一下上移或下移，亦可按 ↑↓';
+      grip.setAttribute('aria-label', '調整順序 ' + item.file.name);
+      grip.setAttribute('aria-haspopup', 'dialog');
+      grip.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
       grip.append(svgIcon(IC.grip));
 
-      // 把手緊鄰核取方塊（兩者都是控制項、同尺寸），序號排最後靠著縮圖——
-      // 它是唯讀讀數，不該被夾在兩顆按鈕中間
-      lead.append(pick, grip, ord);
       item.ordEl = ord;
       item.pickEl = pick;
 
@@ -1639,7 +1639,7 @@ window.startStudio = function (publish, position) {
       meta.className = 'meta';
       const nm = document.createElement('div');
       nm.className = 'name';
-      nm.textContent = item.file.name;
+      nm.textContent = nm.title = item.file.name;
       const dim = document.createElement('div');
       dim.className = 'dim';
       const tags = document.createElement('div');
@@ -1667,7 +1667,10 @@ window.startStudio = function (publish, position) {
       item.fitChip = xc;
       item.censorChip = cc;
 
-      li.append(lead, img, meta, chips);
+      for (const chip of chips.children) {
+        chip.setAttribute('aria-label', chip.textContent + ' ' + item.file.name);
+      }
+      li.append(pick, ord, img, meta, chips, grip);
       list.append(li);
 
       // 點晶片只切開關，不能順便換預覽——那會讓「掃過整欄調開關」變得很煩
@@ -1675,7 +1678,10 @@ window.startStudio = function (publish, position) {
       fc.addEventListener('click', ev => { ev.stopPropagation(); toggleFrame(item); });
       xc.addEventListener('click', ev => { ev.stopPropagation(); toggleFit(item); });
       cc.addEventListener('click', ev => { ev.stopPropagation(); toggleCensor(item); });
-      grip.addEventListener('click', ev => ev.stopPropagation());
+      grip.addEventListener('click', ev => {
+        ev.stopPropagation();
+        openMove(item);
+      });
       grip.addEventListener('pointerdown', ev => startSort(ev, li));
       grip.addEventListener('keydown', ev => gripKey(ev, item));
 
@@ -1732,81 +1738,129 @@ window.startStudio = function (publish, position) {
 
   let sorting = null;
 
-  /** 執行 mutate()，讓其他列用 FLIP 滑到新位置（offsetTop 不受 transform 影響） */
+  // 連續換位以目前畫面為起點，只替換本次變動的位移動畫。
+  const flights = new WeakMap();
+  function slide(row, dy) {
+    flights.get(row)?.cancel();
+    if (!dy || noMotion()) return;
+    flights.set(row, row.animate(
+      [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
+      { duration: REORDER_MS, easing: REORDER_EASE },
+    ));
+  }
+
   function flipRows(mutate, except) {
     if (noMotion()) { mutate(); return; }
     const rows = [...list.children].filter(r => r !== except);
-    const before = new Map(rows.map(r => [r, r.offsetTop]));
+    const before = rows.map(r => [r.offsetTop, r.getBoundingClientRect().top]);
     mutate();
-    for (const r of rows) {
-      const dy = before.get(r) - r.offsetTop;
-      if (!dy) continue;
-      r.animate(
-        [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
-        { duration: REORDER_MS, easing: REORDER_EASE },
-      );
-    }
+    const after = rows.map(r => r.offsetTop);
+    const origin = list.getBoundingClientRect().top;
+    rows.forEach((r, i) => {
+      if (before[i][0] !== after[i]) {
+        slide(r, before[i][1] - origin - after[i]);
+      }
+    });
   }
 
   function startSort(ev, li) {
-    if (sorting) return;
-    if (ev.button !== undefined && ev.button !== 0) return;
-    ev.preventDefault();
-    sorting = { li, id: ev.pointerId, startY: ev.clientY, shift: 0 };
-    li.classList.add('dragging');
-    list.classList.add('sorting');
-    // 監聽 window 而不是被拖的節點——它待會會被搬走
+    if (sorting || ev.button !== 0 || !ev.isPrimary) return;
+    sorting = { li, id: ev.pointerId, startY: ev.clientY, startTop: li.offsetTop,
+      scroll: window.scrollY, next: li.nextSibling, active: false };
     window.addEventListener('pointermove', onSortMove);
     window.addEventListener('pointerup', endSort);
-    window.addEventListener('pointercancel', endSort);
+    window.addEventListener('pointercancel', cancelSort);
+    window.addEventListener('blur', cancelSort);
+    window.addEventListener('keydown', escapeSort);
+  }
+
+  function escapeSort(ev) {
+    if (ev.key === 'Escape') cancelSort();
+  }
+
+  function cancelSort(ev) {
+    endSort(ev, true);
   }
 
   function onSortMove(ev) {
-    if (!sorting || ev.pointerId !== sorting.id) return;
-    ev.preventDefault();
+    if (ev.pointerId !== sorting.id) return;
     const s = sorting;
-    const dy = ev.clientY - s.startY;
-    s.li.style.transform = `translateY(${dy - s.shift}px)`;
-
-    // 用版面座標判斷落點，避開其他列正在跑動畫時量到的中間值
-    const mid = s.li.offsetTop + (dy - s.shift) + s.li.offsetHeight / 2;
-    for (const other of [...list.children]) {
-      if (other === s.li) continue;
-      const om = other.offsetTop + other.offsetHeight / 2;
-      const after = s.li.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
-      if (after ? mid > om : mid < om) {
-        // 搬動會改變自己的版面位置，要把差值補進 shift，手指下的那一列才不會跳
-        const was = s.li.offsetTop;
-        flipRows(() => list.insertBefore(s.li, after ? other.nextSibling : other), s.li);
-        s.shift += s.li.offsetTop - was;
-        s.li.style.transform = `translateY(${dy - s.shift}px)`;
-        renumber();                       // 序號即時跟著跳，這是最直接的落點回饋
-        break;
-      }
+    s.y = ev.clientY;
+    if (!s.active) {
+      if (Math.abs(s.y - s.startY) < 6) return;
+      s.active = true;
+      flights.get(s.li)?.cancel();
+      s.li.classList.add('dragging');
+      list.classList.add('sorting');
     }
+    if (!s.frame) s.frame = requestAnimationFrame(() => positionDrag(true));
   }
 
-  function endSort() {
-    if (!sorting) return;
-    const { li } = sorting;
-    sorting = null;
+  function positionDrag(allowScroll) {
+    const s = sorting;
+    s.frame = 0;
+    const bounds = list.getBoundingClientRect();
+    const step = s.y < 65 && bounds.top < 32 ? -9 :
+      s.y > innerHeight - 44 && bounds.bottom > innerHeight ? 9 : 0;
+    if (allowScroll && step) {
+      window.scrollBy({ top: step, behavior: 'instant' });
+      s.frame = requestAnimationFrame(() => positionDrag(true));
+    }
+    const li = s.li;
+    const top = Math.max(0, Math.min(list.offsetHeight - li.offsetHeight,
+      s.startTop + s.y - s.startY + window.scrollY - s.scroll));
+    const mid = top + li.offsetHeight / 2;
+    // 跨過相鄰列的中心才換位。一次快速移動可跨多列。
+    let next = li.nextElementSibling;
+    while (next && mid > next.offsetTop + next.offsetHeight / 2) next = next.nextElementSibling;
+    let prev = li.previousElementSibling;
+    while (prev && mid < prev.offsetTop + prev.offsetHeight / 2) {
+      next = prev;
+      prev = prev.previousElementSibling;
+    }
+    if (next !== li.nextElementSibling) {
+      flipRows(() => list.insertBefore(li, next), li);
+      // 拖動中只改會變動的欄位，避免為百張照片反覆重建狀態標籤。
+      const names = nameMap([...list.children].map(row => row._item));
+      for (const [item, entry] of names) {
+        const file = item.tagsEl.querySelector('.file');
+        if (file && file.title !== entry.name) file.title = file.textContent = entry.name;
+        if (Number(item.ordEl.textContent) !== entry.n) markOrder(item, names);
+      }
+    }
+    li.style.transform = `translateY(${top - li.offsetTop}px)`;
+  }
+
+  function endSort(ev, cancelled = false) {
+    const s = sorting;
+    if (!s || (ev?.pointerId != null && ev.pointerId !== s.id)) return;
     window.removeEventListener('pointermove', onSortMove);
     window.removeEventListener('pointerup', endSort);
-    window.removeEventListener('pointercancel', endSort);
+    window.removeEventListener('pointercancel', cancelSort);
+    window.removeEventListener('blur', cancelSort);
+    window.removeEventListener('keydown', escapeSort);
+    if (!s.active) { sorting = null; return; }
+    cancelAnimationFrame(s.frame);
+    if (s.frame && !cancelled) positionDrag(false);
+    sorting = null;
+    // 指標放開後的合成 click 不可開啟排序視窗或改選照片。
+    const suppress = e => { if (e.detail && e.pointerId === s.id) e.stopImmediatePropagation(); };
+    list.addEventListener('click', suppress, true);
+    const release = () => setTimeout(() => list.removeEventListener('click', suppress, true), 0);
+    if (ev?.key === 'Escape') {
+      window.addEventListener('pointerup', release, { once: true });
+      window.addEventListener('pointerdown', release, { once: true });
+    } else release();
+    const { li } = s;
+    const top = li.getBoundingClientRect().top;
+    if (cancelled) flipRows(() => list.insertBefore(li, s.next), li);
     list.classList.remove('sorting');
-
-    // 從目前的偏移滑回定位，再拿掉浮起的樣式
-    const from = li.style.transform;
     li.style.transform = '';
-    if (from && !noMotion()) {
-      li.animate(
-        [{ transform: from }, { transform: 'none' }],
-        { duration: REORDER_MS, easing: REORDER_EASE },
-      ).finished.catch(() => {}).then(() => li.classList.remove('dragging'));
-    } else {
-      li.classList.remove('dragging');
-    }
-    commitOrder();
+    li.classList.remove('dragging');
+    slide(li, top - li.getBoundingClientRect().top);
+    if (cancelled) renumber();
+    else commitOrder();
+    li.querySelector('.grip').focus({ preventScroll: true });
   }
 
   /** 依 DOM 現況回寫 items，並讓 selected 跟著原本那張走 */
@@ -1840,8 +1894,21 @@ window.startStudio = function (publish, position) {
   function gripKey(ev, item) {
     if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
     ev.preventDefault();
+    if (sorting) return;
+    moveRow(item, ev.key === 'ArrowDown' ? 1 : -1);
+    focusGrip(item);
+    document.getElementById('order-result').textContent = orderDescription(item);
+  }
+
+  function focusGrip(item) {
+    const grip = item.li.querySelector('.grip');
+    grip.focus({ preventScroll: true });
+    item.li.scrollIntoView({ block: 'nearest' });
+  }
+
+  function moveRow(item, delta) {
     const i = items.indexOf(item);
-    const j = i + (ev.key === 'ArrowDown' ? 1 : -1);
+    const j = i + delta;
     if (j < 0 || j >= items.length) return;
 
     // 選取跟著「原本那張照片」走，不是跟著索引走
@@ -1849,13 +1916,42 @@ window.startStudio = function (publish, position) {
     // 搬 DOM 而不是重建，才有得 FLIP，焦點也不會掉
     flipRows(() => {
       items.splice(j, 0, items.splice(i, 1)[0]);
-      const ref = ev.key === 'ArrowDown' ? item.li.nextSibling.nextSibling : item.li.previousSibling;
+      const ref = delta > 0 ? item.li.nextElementSibling.nextElementSibling : item.li.previousElementSibling;
       list.insertBefore(item.li, ref);
     });
     selected = sel ? items.indexOf(sel) : -1;
     syncSel();
     renumber();
-    item.li.querySelector('.grip').focus();
+  }
+
+  const moveDialog = document.getElementById('move-photo');
+  const up = document.getElementById('move-up');
+  const down = document.getElementById('move-down');
+  let moving;
+  function orderDescription(item) {
+    return `清單第 ${items.indexOf(item) + 1} 張，共 ${items.length} 張 · ` +
+      (item.ordEl.textContent === '–' ? '不下載' : '輸出第 ' + item.ordEl.textContent + ' 張');
+  }
+  function openMove(item) {
+    moving = item;
+    const index = items.indexOf(item);
+    up.disabled = index === 0;
+    down.disabled = index === items.length - 1;
+    document.getElementById('move-name').textContent = item.file.name;
+    document.getElementById('move-position').textContent = orderDescription(item);
+    if (!moveDialog.open) moveDialog.showModal();
+  }
+  moveDialog.addEventListener('keydown', ev => ev.stopPropagation());
+  moveDialog.addEventListener('close', () => {
+    if (items.includes(moving)) focusGrip(moving);
+    moving = null;
+  });
+  for (const [button, delta] of [[up, -1], [down, 1]]) {
+    button.addEventListener('click', () => {
+      moveRow(moving, delta);
+      openMove(moving);
+      if (button.disabled) moveDialog.querySelector('[type=submit]').focus();
+    });
   }
 
   // ==========================================================================
@@ -2509,6 +2605,7 @@ window.startStudio = function (publish, position) {
   });
 
   function clearAll() {
+    if (sorting) cancelSort();
     clearUndo();
     for (const it of items) URL.revokeObjectURL(it.thumbUrl);
     items = [];

@@ -129,6 +129,23 @@ function apply(key: Flag, on: boolean) {
 
         <BatchTools :counts="state.counts" :total="state.total" @apply="apply" />
 
+        <div class="queue-head" aria-hidden="true">
+          <span class="download-label">下載</span><span class="order-label">序號</span>
+          <span>照片</span><span>檔案資訊</span>
+          <span class="tool-labels"><span>套框</span><span>遮罩</span><span>完整</span></span>
+          <span>排序</span>
+        </div>
+        <span id="order-result" class="sr-only" role="status"></span>
+        <dialog id="move-photo" aria-labelledby="move-title">
+          <h2 id="move-title">調整順序</h2>
+          <p id="move-name"></p>
+          <p id="move-position" role="status"></p>
+          <form method="dialog">
+            <button type="button" id="move-up">↑ 上移</button>
+            <button type="button" id="move-down">↓ 下移</button>
+            <button type="submit">完成</button>
+          </form>
+        </dialog>
         <!-- 每列包含可獨立操作的按鈕，保留群組內的控制項語意。 -->
         <ul id="list" aria-label="照片清單"></ul>
       </div>
@@ -143,7 +160,7 @@ function apply(key: Flag, on: boolean) {
             :aria-current="i === index" :aria-label="'預覽 ' + photo.name"
             @click="controller.step(i - index)">
             <img :src="photo.url" alt="" loading="lazy">
-            <span>{{ i === index ? '✓ ' : '' }}{{ i + 1 }}</span>
+            <span>{{ i === index ? '▶ ' : '' }}{{ i + 1 }}</span>
           </button>
         </div>
         <h2>預覽與調整

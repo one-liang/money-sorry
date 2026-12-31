@@ -491,17 +491,6 @@
   /* 序號與把手是兩件不同的東西：序號是唯讀讀數（決定 ZIP 內的編號），
      把手才是控制項。合在同一個 <button> 裡會讓數字看起來可以按，
      螢幕閱讀器也只念得到「拖曳排序」而吃掉數字。 */
-  /* 前導欄本身不上底色——共用底色會讓兩者又黏回一個區塊。
-     序號留在列的底色上（純文字），把手自己是一塊獨立的晶片。 */
-  .lead {
-    flex: none;
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 52px;
-  }
-
   /* 下載勾選和逐張處理開關各自獨立。 */
   .pick {
     position: relative;
@@ -525,8 +514,6 @@
   .pick:focus-visible { outline: 2px solid var(--brown2); outline-offset: 2px; }
   .pick:disabled { opacity: .3; cursor: not-allowed; }
 
-  /* 置中而不是靠右：三件東西的間距由 .lead 的 gap 決定，靠右會讓數字
-     在自己的 26px 裡偏向一側，看起來與把手的距離比與核取方塊的近 */
   .ord {
     flex: none;
     width: 26px;
@@ -539,7 +526,7 @@
   }
   .ord.none { color: var(--muted); font-weight: 600; font-size: 15px; }
 
-  /* 與 .pick 同尺寸：兩者都是前導欄裡的控制項，大小不同會讀成不同層級 */
+  /* 把手與下載方框同尺寸。 */
   .grip {
     position: relative;
     flex: none;

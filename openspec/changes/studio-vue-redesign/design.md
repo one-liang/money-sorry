@@ -26,4 +26,10 @@ ThemeSelect 只持久化顯示偏好。明暗主題使用獨立表面、文字�
 
 沿用既有左欄工作流程，參照委託提供的 [Bridge 內容面板](https://helpx.adobe.com/bridge/desktop/workspaces-and-panels/adjust-content-panel-display.html)、[Lightroom Classic 圖庫](https://helpx.adobe.com/lightroom-classic/desktop/help/library-module-basic-workflow.html) 與 [XnConvert 批次處理](https://www.xnview.com/en/how-to-batch-convert-and-batch-process/) 的縮圖辨識、目前照片與多選狀態區分、批次動作與實際輸出分組原則。沿用原本控制，不新增模式或使用偏好。
 
-以清單為 CSS container，460px 起並列四個批次動作，450px 起將逐張控制放在檔案資訊右邊。較窄的欄位將按鈕置於資訊下方，不再拉伸填滿整列。勾選和把手分列於序號上下。縮圖以 contain 顯示，原圖仍來自既有 blob URL，預覽與輸出完全沿用原流程。
+以清單為 CSS container，460px 起並列四個批次動作。
+
+## 7. C 素材表格
+
+沿用經典暖白外觀。Vue 負責固定欄名與原生排序對話框的結構，列仍由 Studio 維護，以免拖曳期間重建 DOM、重載照片或改變模型狀態。欄名與每列共用網格軌道。欄寬達 460px 時並列勾選、序號、完整縮圖、資訊、三個純文字狀態及把手。較窄時將序號疊在勾選上方，檔名下方顯示設定名稱。沿用原版縮圖下限和 44px 觸控區。操作名稱保留於 aria-label，逐張用 aria-pressed，批次沿用三態 aria-checked。
+
+拖曳從六點把手開始，垂直位移超過門檻才浮起。每幀至多重排一次，以前後位置差做 FLIP，拖曳中依暫時順序更新檔名及序號，放開才提交，取消復原。減少動態效果時保留輪廓並略過動畫。鍵盤與點按對話框共用移動邏輯，順序改變後保留目前預覽的物件。

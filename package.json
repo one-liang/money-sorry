@@ -6,13 +6,14 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "eslint src vite.config.ts tools/lint-studio.mjs tools/verify/workspace.mjs tools/verify/mask-fixture.mjs tools/verify/ort-fixture.mjs tools/verify/studio-boundary.mjs tools/verify/studio-privacy.mjs tools/verify/studio-theme.mjs tools/verify/studio-switch.mjs lib/studio-switch.js && node tools/lint-studio.mjs",
+    "lint": "eslint src vite.config.ts tools/lint-studio.mjs tools/verify/workspace.mjs tools/verify/mask-fixture.mjs tools/verify/ort-fixture.mjs tools/verify/studio-boundary.mjs tools/verify/studio-privacy.mjs tools/verify/studio-theme.mjs tools/verify/studio-table.mjs tools/verify/studio-switch.mjs lib/studio-switch.js && node tools/lint-studio.mjs",
     "test": "vitest run src",
     "verify:ui": "node tools/verify/workspace.mjs",
     "verify:fixture": "node tools/verify/mask-fixture.mjs",
     "verify:controlled": "npm run verify:fixture && node tools/verify/workspace.mjs --controlled",
     "verify:privacy": "node tools/verify/studio-privacy.mjs",
     "verify:theme": "node tools/verify/studio-theme.mjs",
+    "verify:table": "node tools/verify/studio-table.mjs",
     "verify:switch": "node tools/verify/studio-switch.mjs"
   },
   "dependencies": {

@@ -903,11 +903,10 @@ const run = async () => {
 
     await loadInto(page, images.slice(0, 2));
 
-    // 前導欄：核取方塊 → 把手 → 序號
-    const leadOrder = () => page.locator('#list li').nth(0).locator('.lead > *')
-      .evaluateAll(els => els.map(e => e.classList[0]).join(','));
-    check('前導欄的順序是 pick → grip → ord',
-      await leadOrder() === 'pick,grip,ord', await leadOrder());
+    check('素材表格順序與欄名一致', await page.locator('#list li').first().evaluate(li =>
+      [...li.children].map(el => el.classList[0]).join(',') === 'pick,ord,thumb,meta,chips,grip'));
+    check('素材表格欄名固定', await page.locator('.queue-head').evaluate(h =>
+      getComputedStyle(h).position === 'sticky'));
     check('把手與核取方塊同尺寸', await page.locator('#list li').nth(0).evaluate(li => {
       const a = li.querySelector('.pick').getBoundingClientRect();
       const b = li.querySelector('.grip').getBoundingClientRect();
@@ -989,11 +988,6 @@ const run = async () => {
         r.height >= 44 && r.top === rects[0].top && Math.abs(r.width - rects[0].width) < 1 &&
         counts[i].top === counts[0].top && (i === 0 || r.left >= rects[i - 1].right));
     }));
-    check('.lead 的間距是 12px',
-      await page.evaluate(() =>
-        getComputedStyle(document.querySelector('.lead')).columnGap === '12px'),
-      await page.evaluate(() => getComputedStyle(document.querySelector('.lead')).columnGap));
-
     check('沒有 JS 例外', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
@@ -1002,6 +996,16 @@ const run = async () => {
   {
     const { ctx, page } = await open(browser, 'studio-legacy.html');
     await loadInto(page, images.slice(0, 2));
+    // 前導欄：核取方塊 → 把手 → 序號
+    const leadOrder = () => page.locator('#list li').nth(0).locator('.lead > *')
+      .evaluateAll(els => els.map(e => e.classList[0]).join(','));
+    check('前導欄的順序是 pick → grip → ord',
+      await leadOrder() === 'pick,grip,ord', await leadOrder());
+    check('.lead 的間距是 12px',
+      await page.evaluate(() =>
+        getComputedStyle(document.querySelector('.lead')).columnGap === '12px'),
+      await page.evaluate(() => getComputedStyle(document.querySelector('.lead')).columnGap));
+
     // 一鍵區：標籤與計數左右排，三列的計數靠左對齊
     check('.btxt 是左右排列',
       await page.evaluate(() =>
