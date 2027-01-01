@@ -58,7 +58,17 @@ try {
     for (const scheme of ['light', 'dark']) {
       await page.selectOption('#theme', scheme)
       await page.waitForSelector('html[data-theme=' + scheme + ']')
-      assert.equal(await page.getByRole('heading', { level: 1, name: /錢錢抱歉/ }).count(), 1)
+      const heading = page.getByRole('heading', { level: 1 })
+      assert.equal(await heading.count(), 1)
+      assert.equal(await page.getByRole('heading', { level: 1, name: 'STUDIO 遮罩＋套框', exact: true }).count(), 1)
+      assert.equal(await page.title(), 'STUDIO / 遮罩＋套框')
+      assert.doesNotMatch(await page.locator('#app').innerHTML(), /錢錢抱歉/)
+      assert(await heading.locator('strong').isVisible())
+      assert(await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect()
+        return box('h1 strong').right <= box('#switch-version').left &&
+          box('#switch-version').right <= box('#theme').left && box('h1').height <= box('header').height
+      }))
       assert.equal(await page.locator('details.notes, .privacy, a[href="#notes"]').count(), 0)
       assert.doesNotMatch(await page.locator('body').innerText(), /使用說明|照片只?在本機處理|照片全程在瀏覽器內處理|照片不會上傳/)
       assert(await page.evaluate(() => {
@@ -91,7 +101,7 @@ try {
           ['批次標籤', color('.tg .lbl'), bg('.tg')],
           ['逐張開啟', color('#list .chip.on'), bg(label('#list .chip.on'))],
           ['逐張關閉', color('#list .chip:not(.on)'), bg(label('#list .chip:not(.on)'))],
-          ['品牌文字', color('h1'), bg('body')],
+          ['工具標題', color('h1'), bg('body')],
           ['JAN 提示', color('#jan-network'), surface],
           ['正文', color('.panel h2'), surface],
           ['次要', color('#list .sel .file'), bg('#list .sel')],

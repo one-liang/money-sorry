@@ -43,7 +43,7 @@ function apply(key: Flag, on: boolean) {
 <template>
   <div class="wrap" :class="{ loaded: state.length }">
     <header class="flex items-center gap-3">
-      <h1>錢錢抱歉<span>STUDIO / 遮罩＋套框</span></h1>
+      <h1>STUDIO <span aria-hidden="true">/</span> <strong>遮罩＋套框</strong></h1>
       <button id="switch-version" type="button" data-target="legacy">切換舊版</button>
       <ThemeSelect />
     </header>
@@ -113,7 +113,7 @@ function apply(key: Flag, on: boolean) {
         </div>
         <div id="naming">
           <label for="oname">輸出命名（留白就沿用原檔名）</label>
-          <input id="oname" type="text" placeholder="例如：錢錢抱歉" autocomplete="off" spellcheck="false">
+          <input id="oname" type="text" placeholder="例如：新品" autocomplete="off" spellcheck="false">
         </div>
       </div>
 
