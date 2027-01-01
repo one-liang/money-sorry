@@ -43,7 +43,8 @@ try {
     const current = () => page.locator('#list .sel .name').textContent()
     assert.equal(await current(), original[0])
     for (const theme of ['light', 'dark']) {
-      await page.selectOption('#theme', theme)
+      await page.click('#theme')
+      await page.click('#theme-menu button[value="' + theme + '"]')
       await rows.nth(6).evaluate(el => el.scrollIntoView({ block: 'center' }))
       assert(await page.evaluate(() => {
         const head = document.querySelector('.queue-head')

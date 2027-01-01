@@ -29,10 +29,56 @@ try {
     await page.waitForSelector('html[data-theme=light]')
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.waitForSelector('html[data-theme=dark]')
-    await page.selectOption('#theme', 'light')
+    const trigger = page.locator('#theme')
+    const menu = page.getByRole('menu', { name: '顯示模式' })
+    const act = target => width < 960 ? target.tap() : target.click()
+    const focused = () => page.evaluate(() => document.activeElement.value)
+    const checkTheme = async (name, icon) => {
+      assert.equal(await trigger.innerText(), '')
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+      assert.equal(await trigger.getAttribute('title'), '切換顯示模式，目前為' + name)
+      assert.equal(await trigger.getAttribute('aria-label'), await trigger.getAttribute('title'))
+      assert(await trigger.locator('svg.lucide-' + icon).isVisible())
+      assert(await trigger.evaluate(el => el.offsetWidth === 44 && el.offsetHeight === 44))
+    }
+    await checkTheme('跟隨系統', 'monitor')
+    await act(trigger)
+    assert.deepEqual(await menu.getByRole('menuitemradio').allInnerTexts(), ['淺色', '暗色', '跟隨系統'])
+    assert.equal(await focused(), 'system')
+    await act(trigger)
+    assert(!(await menu.isVisible()))
+    await act(trigger)
+    await act(page.locator('h1'))
+    assert(!(await menu.isVisible()))
+    await trigger.press('Enter')
+    for (const [key, value] of [['ArrowDown', 'light'], ['ArrowUp', 'system'], ['Home', 'light'], ['End', 'system']]) {
+      await page.keyboard.press(key)
+      assert.equal(await focused(), value)
+    }
+    assert(await page.evaluate(() => getComputedStyle(document.activeElement).outlineWidth === '3px'))
+    await page.keyboard.press('Escape')
+    assert(await trigger.evaluate(el => el === document.activeElement))
+    for (const key of ['Enter', 'Space']) {
+      for (const mode of ['light', 'dark', 'system']) {
+        await trigger.press(key)
+        await page.keyboard.press('ArrowDown')
+        assert.equal(await focused(), mode)
+        await page.keyboard.press(key)
+        assert.equal(await trigger.getAttribute('value'), mode)
+        assert(await trigger.evaluate(el => el === document.activeElement))
+      }
+    }
+    await trigger.press('Space')
+    await page.keyboard.press('Shift+Tab')
+    assert(!(await menu.isVisible()))
+    assert(await trigger.evaluate(el => el === document.activeElement))
+    await trigger.press('ArrowDown')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Space')
+    await checkTheme('淺色', 'sun')
     await page.reload()
     await page.waitForSelector('html[data-theme=light]')
-    assert.equal(await page.inputValue('#theme'), 'light')
+    assert.equal(await page.getAttribute('#theme', 'value'), 'light')
     const data = await page.evaluate(() => {
       const canvas = document.createElement('canvas')
       canvas.width = 500
@@ -56,7 +102,32 @@ try {
     assert(!(await page.isVisible('#stage')))
     assert(await page.isVisible('.original'))
     for (const scheme of ['light', 'dark']) {
-      await page.selectOption('#theme', scheme)
+      await act(trigger)
+      await act(menu.locator('button[value=' + scheme + ']'))
+      await checkTheme(...(scheme === 'light' ? ['淺色', 'sun'] : ['暗色', 'moon']))
+      await trigger.press('Enter')
+      assert.equal(await focused(), scheme)
+      assert.equal(await menu.getByRole('menuitemradio', { checked: true }).count(), 1)
+      const colors = await menu.evaluate(el => {
+        const options = [...el.querySelectorAll('button')]
+        const trigger = document.querySelector('#theme')
+        const bg = getComputedStyle(el).backgroundColor
+        if (options.some(o => o.offsetHeight < 44 || !o.querySelector('svg')) ||
+            el.getBoundingClientRect().right > innerWidth || el.getBoundingClientRect().left < 0) throw Error('選單尺寸')
+        return [trigger, ...options].map(item => {
+          const css = getComputedStyle(item)
+          return [css.color, css.backgroundColor === 'rgba(0, 0, 0, 0)' ? bg : css.backgroundColor]
+        })
+      })
+      for (const [i, pair] of colors.entries()) {
+        const [a, b] = pair.map(luminance)
+        const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+        console.log(width, scheme, '模式控制', i, ratio.toFixed(2))
+        assert(ratio >= (i ? 4.5 : 3))
+      }
+      await page.keyboard.press('Tab')
+      assert(!(await menu.isVisible()))
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'drop')
       await page.waitForSelector('html[data-theme=' + scheme + ']')
       const heading = page.getByRole('heading', { level: 1 })
       assert.equal(await heading.count(), 1)
@@ -178,9 +249,14 @@ try {
       await click('#compare')
     }
     await click('#compare')
-    await page.selectOption('#theme', 'system')
+    await act(trigger)
+    await act(menu.locator('button[value=system]'))
+    await checkTheme('跟隨系統', 'monitor')
     await page.emulateMedia({ colorScheme: 'light' })
     await page.waitForSelector('html[data-theme=light]')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.waitForSelector('html[data-theme=dark]')
+    await checkTheme('跟隨系統', 'monitor')
     assert.equal(errors, 0)
     guard.verify()
     await context.close()

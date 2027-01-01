@@ -162,7 +162,23 @@ h1 strong { font-weight: 600; white-space: nowrap; }
   color: var(--ink);
   cursor: pointer;
 }
-#theme { padding: 8px; border-radius: 9px; min-height: 44px; font: inherit; font-size: .9rem; }
+#theme { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 9px; color: var(--brown); }
+.theme-picker { position: relative; flex: none; }
+#theme-menu {
+  position: absolute; z-index: 100; top: calc(100% + 8px); right: 0;
+  width: 10rem; padding: 6px; border-radius: 12px; border: 1px solid var(--edge);
+  background: var(--surface); box-shadow: 0 6px 18px #27150524;
+}
+#theme-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+  border-radius: 7px; padding: 6px 10px; border: none; cursor: pointer;
+  background: transparent; color: var(--ink); font: 500 .9375rem/1.5 var(--font);
+}
+#theme:hover, #theme[aria-expanded=true], #theme-menu button:hover { background: var(--tint); }
+#theme-menu [aria-checked=true] { color: var(--brown); background: var(--tint); font-weight: 700; }
+#theme-menu [aria-checked=true]::after {
+  content: ""; margin-left: auto; border: 4px solid currentColor; border-radius: 50%;
+}
 input::placeholder { color: var(--muted); opacity: 1; }
 #side h2 button[aria-disabled=true] { opacity: 1; color: var(--muted); border-style: dashed; }
 #clear.arm, #clear.arm:hover:not(:disabled) { background: var(--bad); color: var(--on); }
@@ -203,7 +219,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 }
 @media (max-width: 960px) {
   header { margin: 0; }
-  #theme { margin-left: auto; }
   #fig:has(.framing) #pname { padding-right: 162px; line-height: 52px; }
   #side .strip { position: relative; display: flex; overflow-x: auto; gap: 8px; padding: 6px; margin-bottom: 8px; scroll-padding: 6px; }
   .strip button { flex: 0 0 68px; padding: 3px; border-radius: 9px; font-size: .8rem; }
@@ -213,7 +228,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 }
 @media (max-width: 380px) {
   .quick button { font-size: .8125rem; }
-  #theme { padding: 4px; }
 }
 
 @media (max-width: 500px) {
